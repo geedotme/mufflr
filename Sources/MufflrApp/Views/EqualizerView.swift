@@ -64,7 +64,9 @@ private struct PresetChip: View {
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 9)
                 .foregroundStyle(isSelected ? .white : .primary)
-                .glassEffect(isSelected ? .regular.tint(.accentColor).interactive() : .regular.interactive(), in: .capsule)
+                .glassEffect(
+                    isSelected ? .regular.tint(.accentColor).interactive() : .regular.interactive(), in: .capsule
+                )
                 .contentShape(.capsule)
         }
         .buttonStyle(.plain)

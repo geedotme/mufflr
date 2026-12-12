@@ -58,14 +58,17 @@ struct BoseQCDriverTests {
 
     @Test func changesSettings() async throws {
         _ = try await driver.refresh(.full)
-        var state = try await driver.perform(.setSetting(id: BoseSettingID.shortcut, value: .choice(selected: "battery", options: [])))
+        var state = try await driver.perform(
+            .setSetting(id: BoseSettingID.shortcut, value: .choice(selected: "battery", options: [])))
         #expect(state.setting(id: BoseSettingID.shortcut)?.value.selectedOption == "battery")
         #expect(headphones.value(BoseFunction.shortcut)?[2] == 0x03)
 
-        state = try await driver.perform(.setSetting(id: BoseSettingID.selfVoice, value: .choice(selected: "3", options: [])))
+        state = try await driver.perform(
+            .setSetting(id: BoseSettingID.selfVoice, value: .choice(selected: "3", options: [])))
         #expect(state.setting(id: BoseSettingID.selfVoice)?.value.selectedOption == "3")
 
-        state = try await driver.perform(.setSetting(id: BoseSettingID.autoOff, value: .choice(selected: "20", options: [])))
+        state = try await driver.perform(
+            .setSetting(id: BoseSettingID.autoOff, value: .choice(selected: "20", options: [])))
         #expect(state.setting(id: BoseSettingID.autoOff)?.value.selectedOption == "20")
 
         state = try await driver.perform(.setSetting(id: BoseSettingID.voicePrompts, value: .toggle(true)))
@@ -88,7 +91,8 @@ struct BoseQCDriverTests {
 
     @Test func addsEditsAndDeletesAMode() async throws {
         var state = try await driver.refresh(.full)
-        let focus = ListeningMode(presetID: 13, name: "Focus", symbol: "lightbulb", noiseCancelling: 5, windBlock: false)
+        let focus = ListeningMode(
+            presetID: 13, name: "Focus", symbol: "lightbulb", noiseCancelling: 5, windBlock: false)
 
         state = try await driver.perform(.saveMode(slot: 3, focus))
         #expect(state.modes?.slots[3].mode?.name == "Focus")
@@ -166,8 +170,9 @@ struct BoseQCCodecTests {
     }
 
     @Test func catalogMatchesBoseApp() {
-        #expect(BoseModeCatalog.addable.map(\.name) == [
-            "Commute", "Focus", "Home", "Music", "Outdoor", "Relax", "Run", "Walk", "Work", "Workout",
-        ])
+        #expect(
+            BoseModeCatalog.addable.map(\.name) == [
+                "Commute", "Focus", "Home", "Music", "Outdoor", "Relax", "Run", "Walk", "Work", "Workout",
+            ])
     }
 }

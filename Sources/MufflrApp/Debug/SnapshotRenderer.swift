@@ -31,7 +31,8 @@
                             .environment(LaunchAtLogin())
                             .background(.regularMaterial)
                         let suffix = appearance == .aqua ? "light" : "dark"
-                        render(view, appearance: appearance, to: outputDirectory.appending(path: "\(name)-\(suffix).png"))
+                        render(
+                            view, appearance: appearance, to: outputDirectory.appending(path: "\(name)-\(suffix).png"))
                     }
                 }
                 exit(0)

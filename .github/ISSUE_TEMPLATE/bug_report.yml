@@ -1,0 +1,41 @@
+name: Bug report
+description: Something doesn't work as expected.
+labels: [bug]
+body:
+  - type: input
+    id: headphones
+    attributes:
+      label: Headphones
+      description: Model and firmware version (shown in the maker's app).
+      placeholder: Bose QuietComfort Headphones, firmware 1.0.6
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version
+      placeholder: macOS 26.1
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Mufflr version
+      placeholder: 0.1.0
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: >
+        Optional. In Console.app, filter by subsystem `app.mufflr`.
+        Remove Bluetooth addresses and serial numbers before pasting.
+      render: text
