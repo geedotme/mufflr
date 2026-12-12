@@ -59,6 +59,23 @@ public enum HeadphoneDiscovery {
         return headphones.driver.makeDriver(transport)
     }
 
+    public static func isConnected(_ headphones: DiscoveredHeadphones) -> Bool {
+        IOBluetoothDevice(addressString: headphones.address)?.isConnected() ?? false
+    }
+
+    /// Asks macOS to connect to paired headphones. Returns `false` if they are off or out of range.
+    public static func openBluetoothConnection(_ headphones: DiscoveredHeadphones) async -> Bool {
+        guard let device = IOBluetoothDevice(addressString: headphones.address) else { return false }
+        if device.isConnected() { return true }
+        let request = ConnectionRequest()
+        return await withCheckedContinuation { continuation in
+            request.continuation = continuation
+            if device.openConnection(request) != kIOReturnSuccess {
+                request.finish(success: false)
+            }
+        }
+    }
+
     /// A display name for an audio source address: "this Mac", a paired device's name, or nil.
     public static func sourceName(forAddress address: String) -> String? {
         let normalized = normalize(address)
@@ -132,5 +149,20 @@ private final class SDPQuery: NSObject {
 
     @objc nonisolated func sdpQueryComplete(_ device: IOBluetoothDevice!, status: IOReturn) {
         MainActor.assumeIsolated { finish() }
+    }
+}
+
+/// Receives the baseband connection callback.
+@MainActor
+private final class ConnectionRequest: NSObject {
+    var continuation: CheckedContinuation<Bool, Never>?
+
+    func finish(success: Bool) {
+        continuation?.resume(returning: success)
+        continuation = nil
+    }
+
+    @objc nonisolated func connectionComplete(_ device: IOBluetoothDevice!, status: IOReturn) {
+        MainActor.assumeIsolated { finish(success: status == kIOReturnSuccess) }
     }
 }

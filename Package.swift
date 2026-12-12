@@ -10,6 +10,7 @@ let package = Package(
     name: "Mufflr",
     platforms: [.macOS(.v26)],
     products: [
+        .executable(name: "Mufflr", targets: ["MufflrApp"]),
         .library(name: "MufflrCore", targets: ["MufflrCore"]),
     ],
     targets: [
@@ -21,6 +22,13 @@ let package = Package(
 
         // Classic Bluetooth discovery and the RFCOMM transport.
         .target(name: "MufflrBluetooth", dependencies: ["MufflrCore"], swiftSettings: swiftSettings),
+
+        // The menu bar app.
+        .executableTarget(
+            name: "MufflrApp",
+            dependencies: ["MufflrCore", "MufflrBose", "MufflrBluetooth"],
+            swiftSettings: swiftSettings
+        ),
 
         .testTarget(name: "MufflrCoreTests", dependencies: ["MufflrCore"], swiftSettings: swiftSettings),
         .testTarget(
