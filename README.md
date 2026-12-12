@@ -38,9 +38,9 @@ Support levels:
 
 You need Xcode 26 or later (Swift 6.2+).
 
+Clone this repository, then from its folder:
+
 ```sh
-git clone https://github.com/<owner>/Mufflr.git
-cd Mufflr
 make app          # builds dist/Mufflr.app (ad-hoc signed)
 open dist/Mufflr.app
 ```
