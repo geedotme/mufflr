@@ -66,6 +66,12 @@ final class FakeBoseHeadphones: ByteTransport {
         ]
         var records = RecordedReplies.records
         var sent: [BMAPPacket] = []
+        /// Replies for this function arrive late, after the client's timeout.
+        var delayedFunction: BMAPFunction?
+        /// Answer mode-record writes with ERROR 06 and don't store them.
+        var rejectRecordWrites = false
+        /// Answer a GET for slot `key` with the record of slot `value`.
+        var swappedRecords: [UInt8: UInt8] = [:]
     }
 
     let state = Mutex(State())
@@ -96,6 +102,14 @@ final class FakeBoseHeadphones: ByteTransport {
                 return Self.reply(to: packet, state: &state)
             }
             guard let reply else { continue }
+            if state.withLock({ $0.delayedFunction }) == packet.function {
+                let continuation = continuation
+                Task {
+                    try? await Task.sleep(for: .milliseconds(150))
+                    continuation.yield(reply.encoded)
+                }
+                continue
+            }
             // Deliver in two chunks to exercise the frame decoder.
             let encoded = reply.encoded
             let split = encoded.count / 2
@@ -121,13 +135,16 @@ final class FakeBoseHeadphones: ByteTransport {
 
         switch (function, packet.op) {
         case (BoseFunction.modeRecord, .get):
-            guard let slot = payload.first, let record = state.records[slot] else { return error(0x06) }
+            guard let slot = payload.first, let record = state.records[state.swappedRecords[slot] ?? slot] else {
+                return error(0x06)
+            }
             return status(record)
 
         case (BoseFunction.modeRecord, .setGet):
             guard payload.count == BoseModeRecord.writeLength, var record = state.records[payload[0]] else {
                 return error(0x01)
             }
+            if state.rejectRecordWrites { return error(0x06) }
             record[2] = payload[2]
             record.replaceSubrange(6..<38, with: payload[3..<35])
             record[41] = 0x09

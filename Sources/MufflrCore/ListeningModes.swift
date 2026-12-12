@@ -4,7 +4,7 @@
 /// the others can be filled from a catalog of presets, edited and emptied.
 public struct ListeningModes: Sendable, Equatable {
     public var slots: [ModeSlot]
-    /// Index into `slots` of the mode in use.
+    /// `ModeSlot.id` of the mode in use. Slot ids are stable identifiers, not array positions.
     public var currentSlot: Int?
     /// Modes the user can add to an empty slot.
     public var catalog: [ModePreset]
@@ -27,8 +27,17 @@ public struct ListeningModes: Sendable, Equatable {
     public var filledSlots: [ModeSlot] { slots.filter { $0.mode != nil } }
 
     public var current: ListeningMode? {
-        guard let currentSlot, slots.indices.contains(currentSlot) else { return nil }
-        return slots[currentSlot].mode
+        currentSlot.flatMap { slot(id: $0)?.mode }
+    }
+
+    public func slot(id: Int) -> ModeSlot? {
+        slots.first { $0.id == id }
+    }
+
+    /// Replaces the mode in the slot with the given id.
+    public mutating func setMode(_ mode: ListeningMode?, inSlot id: Int) {
+        guard let index = slots.firstIndex(where: { $0.id == id }) else { return }
+        slots[index].mode = mode
     }
 
     /// Catalog presets that are not already used by a slot.

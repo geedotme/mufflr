@@ -120,10 +120,116 @@ struct BoseQCDriverTests {
 
     @Test func refusesToChangeBuiltInModes() async throws {
         _ = try await driver.refresh(.full)
-        await #expect(throws: BoseDriverError.slotNotEditable(0)) {
+        await #expect(throws: DriverError.unsupported) {
             try await driver.perform(.deleteMode(slot: 0))
         }
+        await #expect(throws: DriverError.unsupported) {
+            try await driver.perform(.saveMode(slot: 1, Self.focus))
+        }
         #expect(headphones.value(BoseFunction.modeSlots) == RecordedReplies.slotMask)
+    }
+
+    static let focus = ListeningMode(
+        presetID: 13, name: "Focus", symbol: "lightbulb", noiseCancelling: 5, windBlock: false)
+
+    @Test func keepsModesAddedOnThePhone() async throws {
+        _ = try await driver.refresh(.full)
+        // The phone adds Focus to slot 3 after Mufflr's last refresh.
+        headphones.state.withLock {
+            $0.records[3] = RecordedReplies.record(
+                slot: 3, preset: 13, deletable: true, inUse: true, name: "Focus", noise: 5, wind: false)
+            $0.values[BoseFunction.modeSlots] = [0x04, 0x0F]
+        }
+        var outdoor = try #require(try await driver.refresh(.live).modes?.slot(id: 2)?.mode)
+        outdoor.windBlock = false
+        let state = try await driver.perform(.saveMode(slot: 2, outdoor))
+        #expect(headphones.value(BoseFunction.modeSlots) == [0x04, 0x0F])
+        #expect(state.modes?.slot(id: 3)?.mode?.name == "Focus")
+    }
+
+    @Test func concurrentSaveAndDeleteStayConsistent() async throws {
+        _ = try await driver.refresh(.full)
+        var outdoor = try #require(try await driver.refresh(.live).modes?.slot(id: 2)?.mode)
+        outdoor.noiseCancelling = 3
+        async let save = driver.perform(.saveMode(slot: 2, outdoor))
+        async let delete = driver.perform(.deleteMode(slot: 2))
+        _ = try await (save, delete)
+        // Whatever the order, an enabled slot must hold a real preset.
+        let mask = try #require(headphones.value(BoseFunction.modeSlots))[1]
+        if mask & 0x04 != 0 {
+            #expect(headphones.record(2)?[2] == 8)
+        }
+        let writes = headphones.sentPackets.filter { $0.function == BoseFunction.modeSlots && $0.op == .setGet }
+        #expect(writes.count <= 1)
+    }
+
+    @Test func rejectedRecordWriteDoesNotEnableTheSlot() async throws {
+        _ = try await driver.refresh(.full)
+        headphones.state.withLock { $0.rejectRecordWrites = true }
+        await #expect(throws: DriverError.verificationFailed) {
+            try await driver.perform(.saveMode(slot: 3, Self.focus))
+        }
+        #expect(headphones.value(BoseFunction.modeSlots) == RecordedReplies.slotMask)
+        #expect(headphones.value(BoseFunction.currentMode) == [0x00])
+    }
+
+    @Test func refusesPresetsOutsideTheCatalogAndDuplicates() async throws {
+        _ = try await driver.refresh(.full)
+        var unknown = Self.focus
+        unknown.presetID = 0
+        await #expect(throws: DriverError.unsupported) { try await driver.perform(.saveMode(slot: 3, unknown)) }
+        var duplicate = Self.focus
+        duplicate.presetID = 8  // Outdoor is already in slot 2.
+        await #expect(throws: DriverError.unsupported) { try await driver.perform(.saveMode(slot: 3, duplicate)) }
+        #expect(!headphones.sentPackets.contains { $0.function == BoseFunction.modeRecord && $0.op == .setGet })
+    }
+
+    @Test func untrustworthyModeRecordsHideModes() async throws {
+        headphones.state.withLock { $0.swappedRecords = [0: 2] }
+        let state = try await driver.refresh(.full)
+        #expect(state.modes == nil)
+        #expect(state.battery?.percent == 60, "the rest of the device keeps working")
+        await #expect(throws: DriverError.unsupported) { try await driver.perform(.deleteMode(slot: 0)) }
+        #expect(headphones.value(BoseFunction.modeSlots) == RecordedReplies.slotMask)
+    }
+
+    @Test func equalizerPresetUsesLiveValues() async throws {
+        _ = try await driver.refresh(.full)
+        // The phone sets Mid to +4 after Mufflr's last refresh.
+        headphones.state.withLock { $0.values[BoseFunction.equalizer]![6] = 0x04 }
+        let state = try await driver.perform(.setEqualizer([6, 0, 0]))
+        #expect(state.equalizer?.values == [6, 0, 0])
+    }
+
+    @Test func neverGuessesFlagsForReadModifyWrite() async throws {
+        _ = try await driver.refresh(.full)
+        headphones.state.withLock { $0.values[BoseFunction.multipoint] = [] }
+        await #expect(throws: DriverError.unexpectedReply) {
+            try await driver.perform(.setSetting(id: BoseSettingID.multipoint, value: .toggle(false)))
+        }
+        #expect(!headphones.sentPackets.contains { $0.function == BoseFunction.multipoint && $0.op == .setGet })
+    }
+
+    @Test func rejectsInvalidValuesWithoutWriting() async throws {
+        _ = try await driver.refresh(.full)
+        await #expect(throws: DriverError.unsupported) { try await driver.perform(.setVolume(80)) }
+        await #expect(throws: DriverError.unsupported) { try await driver.perform(.setEqualizer([11, 0, 0])) }
+        await #expect(throws: DriverError.unsupported) { try await driver.perform(.selectMode(slot: 3)) }
+        await #expect(throws: DriverError.unsupported) {
+            try await driver.perform(.setSetting(id: BoseSettingID.autoOff, value: .choice(selected: "7", options: [])))
+        }
+        await #expect(throws: DriverError.unsupported) {
+            try await driver.perform(
+                .setSetting(id: BoseSettingID.shortcut, value: .choice(selected: "off", options: [])))
+        }
+        #expect(!headphones.sentPackets.contains { $0.op == .setGet || $0.op == .start })
+    }
+
+    @Test func connectionLossIsReported() async throws {
+        _ = try await driver.refresh(.full)
+        headphones.disconnect()
+        try await Task.sleep(for: .milliseconds(20))
+        await #expect(throws: DriverError.connectionLost) { try await driver.refresh(.live) }
     }
 
     @Test func liveRefreshReadsChangingValues() async throws {
@@ -163,6 +269,14 @@ struct BoseQCCodecTests {
         }
         #expect(selected == "raw-66")
         #expect(options.last?.title == "Other")
+    }
+
+    @Test func rejectsInvalidEqualizerRanges() {
+        #expect(throws: BMAPError.self) { try BoseQCCodec.equalizer([0x0A, 0xF6, 0x00, 0x00]) }
+        #expect(throws: BMAPError.self) { try BoseQCCodec.equalizer([0xF6, 0x0A, 0x0B, 0x00]) }
+        #expect(throws: BMAPError.self) {
+            try BoseQCCodec.equalizer([0xF6, 0x0A, 0x00, 0x00, 0xF6, 0x0A, 0x00, 0x00])
+        }
     }
 
     @Test func noAudioSourceWhenIdle() {

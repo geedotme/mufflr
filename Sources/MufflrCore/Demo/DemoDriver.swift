@@ -15,13 +15,20 @@ public actor DemoDriver: HeadphoneDriver {
     public func perform(_ command: DeviceCommand) async throws -> DeviceState {
         switch command {
         case .selectMode(let slot):
+            guard state.modes?.slot(id: slot)?.mode != nil else { throw DriverError.unsupported }
             state.modes?.currentSlot = slot
         case .saveMode(let slot, let mode):
-            state.modes?.slots[slot].mode = mode
+            guard state.modes?.slot(id: slot)?.isEditable == true else { throw DriverError.unsupported }
+            state.modes?.setMode(mode, inSlot: slot)
         case .deleteMode(let slot):
-            state.modes?.slots[slot].mode = nil
-            if state.modes?.currentSlot == slot { state.modes?.currentSlot = 0 }
+            guard state.modes?.slot(id: slot)?.isEditable == true else { throw DriverError.unsupported }
+            state.modes?.setMode(nil, inSlot: slot)
+            if state.modes?.currentSlot == slot {
+                let fallback = state.modes?.filledSlots.first?.id
+                state.modes?.currentSlot = fallback
+            }
         case .setVolume(let value):
+            guard let range = state.volume?.range, range.contains(value) else { throw DriverError.unsupported }
             state.volume?.value = value
         case .setEqualizer(let values):
             state.equalizer = state.equalizer?.with(values: values)
