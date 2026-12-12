@@ -1,0 +1,15 @@
+# macOS
+.DS_Store
+
+# SwiftPM / Xcode
+.build/
+.swiftpm/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+
+# Build output
+/dist/
+
+# Local research logs may contain device addresses and serial numbers
+*.log
