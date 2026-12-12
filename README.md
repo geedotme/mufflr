@@ -50,6 +50,7 @@ Other targets:
 ```sh
 make test         # run unit tests
 make run          # build and launch
+make demo         # run against simulated headphones, no hardware needed
 make lint         # check formatting with swift-format
 ```
 
@@ -68,7 +69,8 @@ MufflrApp        SwiftUI menu bar app
 
 The app only knows about capabilities (battery, modes, equalizer, settings…). Each driver says which
 capabilities its headphones have, so adding a new brand means writing a driver, not changing the UI.
-See [docs/architecture.md](docs/architecture.md).
+See [docs/architecture.md](docs/architecture.md), and [docs/devices](docs/devices) for what is known
+about each device's protocol.
 
 ## Contributing
 
