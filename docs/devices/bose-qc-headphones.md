@@ -76,11 +76,12 @@ touches either.
 |---|---|---|
 | `0x10` | Spotify | confirmed |
 | `0x03` | Hear battery level | confirmed |
-| `0x0E` | Off | inferred from the Bose app, not confirmed |
+| `0x0E` | Off | inferred from the Bose app, not confirmed; Mufflr shows it but won't write it |
 
 ### Auto-off values
 
-`0` never, `20`, `40` and `180` minutes are confirmed. `5` and `60` are assumed.
+`0` never, `20`, `40` and `180` minutes are confirmed. `5` and `60` are assumed, so Mufflr shows them
+when the headphones already use them but doesn't offer them.
 
 ## Writing settings
 
