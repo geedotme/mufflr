@@ -1,0 +1,21 @@
+// swift-tools-version: 6.2
+import PackageDescription
+
+let swiftSettings: [SwiftSetting] = [
+    .enableUpcomingFeature("ExistentialAny"),
+    .enableUpcomingFeature("InternalImportsByDefault"),
+]
+
+let package = Package(
+    name: "Mufflr",
+    platforms: [.macOS(.v26)],
+    products: [
+        .library(name: "MufflrCore", targets: ["MufflrCore"]),
+    ],
+    targets: [
+        // Device-independent model: capabilities, commands, driver and transport protocols.
+        .target(name: "MufflrCore", swiftSettings: swiftSettings),
+
+        .testTarget(name: "MufflrCoreTests", dependencies: ["MufflrCore"], swiftSettings: swiftSettings),
+    ]
+)
