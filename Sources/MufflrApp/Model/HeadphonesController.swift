@@ -1,4 +1,3 @@
-import IOBluetooth
 import MufflrBluetooth
 import MufflrBose
 import MufflrCore
@@ -6,6 +5,9 @@ import Observation
 import os
 
 /// Owns the connection to the headphones and the state the views show.
+///
+/// The state shown is the last state confirmed by the driver with every pending change applied on
+/// top, so the UI reacts instantly and a poll result never undoes a change that is still being sent.
 @MainActor
 @Observable
 final class HeadphonesController {
@@ -36,12 +38,18 @@ final class HeadphonesController {
     @ObservationIgnored private let registry: DriverRegistry
     @ObservationIgnored private let isDemo: Bool
     @ObservationIgnored private var driver: (any HeadphoneDriver)?
+    /// Incremented whenever a driver is attached or detached. Async work started for one connection
+    /// checks it after every suspension and drops its result if the connection changed.
+    @ObservationIgnored private var generation = 0
     @ObservationIgnored private var headphones: DiscoveredHeadphones?
     @ObservationIgnored private var monitor: ConnectionMonitor?
     @ObservationIgnored private var pollTask: Task<Void, Never>?
     @ObservationIgnored private var errorTask: Task<Void, Never>?
-    @ObservationIgnored private var latestCommand: [String: DeviceCommand] = [:]
-    @ObservationIgnored private var sending: Set<String> = []
+    @ObservationIgnored private var confirmed: DeviceState?
+    /// Commands waiting to be sent, newest per key.
+    @ObservationIgnored private var queued: [String: DeviceCommand] = [:]
+    /// Commands being sent, per key.
+    @ObservationIgnored private var running: [String: DeviceCommand] = [:]
     @ObservationIgnored private static let logger = Logger(subsystem: "app.mufflr", category: "Controller")
 
     init(registry: DriverRegistry, isDemo: Bool = false) {
@@ -50,7 +58,7 @@ final class HeadphonesController {
     }
 
     func start() {
-        guard monitor == nil else { return }
+        guard monitor == nil, driver == nil else { return }
         if isDemo {
             Task { await attach(DemoDriver(), name: DeviceState.demo.info.name) }
             return
@@ -66,10 +74,13 @@ final class HeadphonesController {
     /// Connects to the first supported headphones that are connected to the Mac.
     func connectIfPossible() async {
         guard driver == nil, phase != .connecting else { return }
-        let found = HeadphoneDiscovery.supportedHeadphones(in: registry)
+        phase = .connecting
+        let found = await HeadphoneDiscovery.supportedHeadphones(in: registry)
+        guard driver == nil else { return }
         guard let first = found.first else {
-            phase = .notPaired
+            headphones = nil
             deviceName = nil
+            phase = .notPaired
             return
         }
         headphones = first
@@ -78,7 +89,6 @@ final class HeadphonesController {
             phase = .disconnected
             return
         }
-        phase = .connecting
         do {
             let driver = try await HeadphoneDiscovery.connect(first)
             await attach(driver, name: first.name)
@@ -99,7 +109,6 @@ final class HeadphonesController {
         let connected = await HeadphoneDiscovery.openBluetoothConnection(headphones)
         phase = .disconnected
         if connected {
-            self.headphones?.isConnected = true
             await connectIfPossible()
         } else {
             showMessage("Couldn't connect. Make sure your headphones are on and nearby.")
@@ -107,32 +116,46 @@ final class HeadphonesController {
     }
 
     private func attach(_ driver: any HeadphoneDriver, name: String) async {
+        detach()
+        generation += 1
+        let session = generation
         self.driver = driver
+        phase = .connecting
         do {
-            state = try await driver.refresh(.full)
-            deviceName = state?.info.name ?? name
+            let initial = try await driver.refresh(.full)
+            guard session == generation else { return }
+            confirmed = initial
+            publish()
+            deviceName = initial.info.name
             phase = .connected
             schedulePolling()
         } catch {
+            guard session == generation else { return }
             Self.logger.error("Initial read failed: \(String(describing: error), privacy: .public)")
-            await detach()
+            detach()
             show(error)
         }
     }
 
-    private func detach() async {
+    /// Drops the current driver right away; closing it happens in the background.
+    private func detach() {
+        generation += 1
         pollTask?.cancel()
         pollTask = nil
-        latestCommand.removeAll()
-        await driver?.close()
-        driver = nil
+        queued.removeAll()
+        running.removeAll()
+        confirmed = nil
         state = nil
+        if let driver {
+            self.driver = nil
+            Task { await driver.close() }
+        }
         phase = headphones == nil ? .notPaired : .disconnected
     }
 
     private func bluetoothChanged() {
         if driver != nil, let headphones, !HeadphoneDiscovery.isConnected(headphones) {
-            Task { await detach() }
+            detach()
         } else if driver == nil {
             Task { await connectIfPossible() }
         }
@@ -142,12 +165,15 @@ final class HeadphonesController {
 
     func refresh(_ scope: RefreshScope) async {
         guard let driver, phase == .connected else { return }
+        let session = generation
         do {
-            let updated = try await driver.refresh(scope)
-            if latestCommand.isEmpty { state = updated }
+            let snapshot = try await driver.refresh(scope)
+            guard session == generation else { return }
+            confirmed = snapshot
+            publish()
         } catch {
-            // A failed read means the link is gone even if Bluetooth hasn't noticed yet.
-            await handle(error, connectionLikelyLost: true)
+            guard session == generation else { return }
+            handle(error)
         }
     }
 
@@ -168,89 +194,119 @@ final class HeadphonesController {
     // MARK: Writing
 
     func selectMode(slot: Int) {
-        state?.modes?.currentSlot = slot
-        submit(.selectMode(slot: slot), key: "mode")
+        submit(.selectMode(slot: slot), key: "selectMode")
     }
 
     func saveMode(_ mode: ListeningMode, slot: Int) {
-        state?.modes?.slots[slot].mode = mode
         submit(.saveMode(slot: slot, mode), key: "saveMode-\(slot)")
     }
 
     func deleteMode(slot: Int) {
-        state?.modes?.slots[slot].mode = nil
         submit(.deleteMode(slot: slot), key: "deleteMode-\(slot)")
     }
 
     func setVolume(_ value: Int) {
-        state?.volume?.value = value
         submit(.setVolume(value), key: "volume")
     }
 
     func setEqualizer(_ values: [Int]) {
-        state?.equalizer = state?.equalizer?.with(values: values)
         submit(.setEqualizer(values), key: "equalizer")
     }
 
     func setSetting(_ id: String, to value: SettingValue) {
-        if let index = state?.settings.firstIndex(where: { $0.id == id }) {
-            switch (state?.settings[index].value, value) {
-            case (.choice(_, let options), .choice(let selected, _)):
-                state?.settings[index].value = .choice(selected: selected, options: options)
-            default:
-                state?.settings[index].value = value
-            }
-        }
         submit(.setSetting(id: id, value: value), key: "setting-\(id)")
     }
 
-    /// Sends commands so that only the newest value per key is written. Dragging a slider
-    /// produces many values; intermediate ones are skipped while a write is in flight.
+    /// Queues a command. Only the newest command per key is sent: dragging a slider produces many
+    /// values and the intermediate ones are skipped while a write is in flight. The driver runs
+    /// commands one at a time in the order they arrive.
     private func submit(_ command: DeviceCommand, key: String) {
-        latestCommand[key] = command
-        guard !sending.contains(key) else { return }
-        sending.insert(key)
+        guard let driver else { return }
+        queued[key] = command
+        publish()
+        guard running[key] == nil else { return }
+        let session = generation
         Task {
-            defer { sending.remove(key) }
-            while let next = latestCommand.removeValue(forKey: key) {
-                guard let driver else { return }
+            while session == generation, let next = queued.removeValue(forKey: key) {
+                running[key] = next
                 do {
-                    let updated = try await driver.perform(next)
-                    if latestCommand.isEmpty { state = updated }
+                    let snapshot = try await driver.perform(next)
+                    guard session == generation else { return }
+                    confirmed = snapshot
                 } catch {
-                    await handle(error, connectionLikelyLost: false)
+                    guard session == generation else { return }
+                    running[key] = nil
+                    queued[key] = nil
+                    handle(error)
+                    publish()
+                    // Show what the headphones really have after a failed change.
                     await refresh(.full)
+                    return
                 }
+                running[key] = nil
+                publish()
+            }
+        }
+    }
+
+    /// Shows the confirmed state with pending changes applied.
+    private func publish() {
+        guard var shown = confirmed else {
+            state = nil
+            return
+        }
+        for command in Array(running.values) + Array(queued.values) {
+            Self.apply(command, to: &shown)
+        }
+        state = shown
+    }
+
+    /// The expected effect of a command, shown until the driver confirms the real one.
+    private static func apply(_ command: DeviceCommand, to state: inout DeviceState) {
+        switch command {
+        case .selectMode(let slot):
+            state.modes?.currentSlot = slot
+        case .saveMode(let slot, let mode):
+            state.modes?.setMode(mode, inSlot: slot)
+        case .deleteMode(let slot):
+            state.modes?.setMode(nil, inSlot: slot)
+        case .setVolume(let value):
+            state.volume?.value = value
+        case .setEqualizer(let values):
+            state.equalizer = state.equalizer?.with(values: values)
+        case .setSetting(let id, let value):
+            guard let index = state.settings.firstIndex(where: { $0.id == id }) else { return }
+            switch (state.settings[index].value, value) {
+            case (.choice(_, let options), .choice(let selected, _)):
+                state.settings[index].value = .choice(selected: selected, options: options)
+            case (.toggle, .toggle):
+                state.settings[index].value = value
+            default:
+                break
             }
         }
     }
 
     // MARK: Errors
 
-    private func handle(_ error: any Error, connectionLikelyLost: Bool) async {
+    private func handle(_ error: any Error) {
         Self.logger.error("\(String(describing: error), privacy: .public)")
-        if Self.isConnectionLost(error) || (connectionLikelyLost && error is BMAPError) {
-            await detach()
+        if error as? DriverError == .connectionLost {
+            detach()
             Task { await connectIfPossible() }
         } else {
             show(error)
         }
     }
 
-    private static func isConnectionLost(_ error: any Error) -> Bool {
-        switch error {
-        case BMAPError.disconnected, TransportError.notConnected:
-            true
-        default:
-            false
-        }
-    }
-
     private func show(_ error: any Error) {
         let message =
             switch error {
-            case BMAPError.device: "The headphones didn't accept that change."
-            case BMAPError.timeout: "The headphones didn't respond."
+            case DriverError.rejected: "The headphones didn't accept that change."
+            case DriverError.verificationFailed: "The headphones didn't apply that change."
+            case DriverError.unsupported: "That isn't supported on these headphones."
+            case DriverError.unexpectedReply: "The headphones sent an unexpected reply."
+            case DriverError.connectionLost: "Lost the connection to the headphones."
             case BluetoothError.channelOpenFailed: "Couldn't open a connection to the headphones."
             case BluetoothError.serviceNotFound: "These headphones don't offer the expected service."
             default: "Something went wrong."

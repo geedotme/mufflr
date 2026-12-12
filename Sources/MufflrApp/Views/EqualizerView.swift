@@ -77,7 +77,8 @@ private struct PresetChip: View {
 /// A smooth curve through one draggable knob per band, like the Bose app's equalizer.
 struct EqualizerWave: View {
     var bands: [EqualizerBand]
-    var onChange: (_ band: Int, _ value: Int) -> Void
+    /// Called with the band's position in `bands` (not its id) and the new value.
+    var onChange: (_ index: Int, _ value: Int) -> Void
 
     @State private var dragging: Int?
 
@@ -116,11 +117,10 @@ struct EqualizerWave: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Equalizer")
-        .accessibilityAdjustableAction { _ in }
         .accessibilityChildren {
-            ForEach(bands) { band in
+            ForEach(Array(bands.enumerated()), id: \.element.id) { index, band in
                 Slider(
-                    value: Binding(get: { Double(band.value) }, set: { onChange(band.id, Int($0.rounded())) }),
+                    value: Binding(get: { Double(band.value) }, set: { onChange(index, Int($0.rounded())) }),
                     in: Double(band.range.lowerBound)...Double(band.range.upperBound), step: 1
                 ) { Text(band.name) }
             }
