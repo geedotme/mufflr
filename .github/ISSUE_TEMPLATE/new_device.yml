@@ -1,0 +1,38 @@
+name: New device
+description: Request or announce support for other headphones.
+labels: [device]
+body:
+  - type: markdown
+    attributes:
+      value: >
+        Thanks! Read "Adding a device" in CONTRIBUTING.md first.
+        Never post Bluetooth addresses or serial numbers.
+  - type: input
+    id: model
+    attributes:
+      label: Headphones
+      description: Brand, model and year.
+      placeholder: Sony WH-1000XM5
+    validations:
+      required: true
+  - type: input
+    id: device-id
+    attributes:
+      label: Bluetooth Device ID
+      description: Vendor and product ID, if you know them (System Information › Bluetooth).
+      placeholder: vendor 0x054C, product 0x0CE0
+  - type: textarea
+    id: prior-work
+    attributes:
+      label: Prior work
+      description: Open-source projects or documents that already describe the protocol.
+  - type: dropdown
+    id: role
+    attributes:
+      label: Can you help?
+      options:
+        - I own the headphones and can test
+        - I can write the driver
+        - Just requesting
+    validations:
+      required: true

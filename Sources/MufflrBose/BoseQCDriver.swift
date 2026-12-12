@@ -38,15 +38,20 @@ public actor BoseQCDriver: HeadphoneDriver {
             if let name = try await optional({ try BoseQCCodec.name(await self.client.get(BoseFunction.name)) }) {
                 state.info.name = name
             }
-            state.info.firmware = try await optional { BoseQCCodec.ascii(try await self.client.get(BoseFunction.firmware)) }
-            state.equalizer = try await optional { try BoseQCCodec.equalizer(await self.client.get(BoseFunction.equalizer)) }
+            state.info.firmware = try await optional {
+                BoseQCCodec.ascii(try await self.client.get(BoseFunction.firmware))
+            }
+            state.equalizer = try await optional {
+                try BoseQCCodec.equalizer(await self.client.get(BoseFunction.equalizer))
+            }
             try await readSettings()
             try await readModes()
         } else {
             try await readCurrentMode()
         }
         state.volume = try await optional { try BoseQCCodec.volume(await self.client.get(BoseFunction.volume)) }
-        state.activeSource = try await optional { BoseQCCodec.audioSource(try await self.client.get(BoseFunction.audioSource)) } ?? nil
+        state.activeSource =
+            try await optional { BoseQCCodec.audioSource(try await self.client.get(BoseFunction.audioSource)) } ?? nil
         return state
     }
 
@@ -69,7 +74,10 @@ public actor BoseQCDriver: HeadphoneDriver {
     }
 
     private func readModes() async throws {
-        guard let (count, mask) = try await optional({ try BoseModeCodec.slotMask(await self.client.get(BoseFunction.modeSlots)) })
+        guard
+            let (count, mask) = try await optional({
+                try BoseModeCodec.slotMask(await self.client.get(BoseFunction.modeSlots))
+            })
         else {
             state.modes = nil
             return
@@ -79,7 +87,8 @@ public actor BoseQCDriver: HeadphoneDriver {
         for slot in 0..<count {
             try await readRecord(slot: slot)
         }
-        let current = try await optional { try await self.client.get(BoseFunction.currentMode).first.map(Int.init) } ?? nil
+        let current =
+            try await optional { try await self.client.get(BoseFunction.currentMode).first.map(Int.init) } ?? nil
         updateModes(current: current)
     }
 
@@ -90,7 +99,8 @@ public actor BoseQCDriver: HeadphoneDriver {
 
     private func readCurrentMode() async throws {
         guard state.modes != nil else { return }
-        let current = try await optional { try await self.client.get(BoseFunction.currentMode).first.map(Int.init) } ?? nil
+        let current =
+            try await optional { try await self.client.get(BoseFunction.currentMode).first.map(Int.init) } ?? nil
         updateModes(current: current)
     }
 

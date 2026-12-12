@@ -78,7 +78,9 @@ private struct ModesStrip: View {
                     .foregroundStyle(.secondary)
                 Spacer()
                 if modes.slots.contains(where: \.isEditable) {
-                    Button { navigate.push(.modes) } label: {
+                    Button {
+                        navigate.push(.modes)
+                    } label: {
                         Image(systemName: "pencil")
                             .font(.system(size: 13))
                             .frame(width: 28, height: 28)
@@ -125,7 +127,8 @@ private struct ModeButton: View {
                     .font(.system(size: 18))
                     .foregroundStyle(isSelected ? .white : .primary)
                     .frame(width: 42, height: 42)
-                    .glassEffect(isSelected ? .regular.tint(.accentColor).interactive() : .regular.interactive(), in: .circle)
+                    .glassEffect(
+                        isSelected ? .regular.tint(.accentColor).interactive() : .regular.interactive(), in: .circle)
                 Text(mode.name)
                     .font(.system(size: 11.5))
                     .foregroundStyle(isSelected ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))

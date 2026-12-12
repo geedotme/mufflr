@@ -185,7 +185,8 @@ struct NavigationRow<Accessory: View>: View {
             .padding(.horizontal, 8)
             .frame(height: 34)
             .contentShape(.rect)
-            .background(isHovering ? AnyShapeStyle(.fill.quaternary) : AnyShapeStyle(.clear), in: .rect(cornerRadius: 10))
+            .background(
+                isHovering ? AnyShapeStyle(.fill.quaternary) : AnyShapeStyle(.clear), in: .rect(cornerRadius: 10))
         }
         .buttonStyle(.plain)
         .onHover { isHovering = $0 }

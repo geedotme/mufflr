@@ -57,7 +57,9 @@ struct ModesView: View {
                 }
             }
         } else if slot.isEditable {
-            Button { navigate.push(.addMode(slot: slot.id)) } label: {
+            Button {
+                navigate.push(.addMode(slot: slot.id))
+            } label: {
                 ModeRow(symbol: "plus", title: "Add Mode", subtitle: nil) { EmptyView() }
                     .foregroundStyle(.tint)
             }
