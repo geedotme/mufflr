@@ -19,6 +19,9 @@ let package = Package(
         // Drivers. One target per protocol family.
         .target(name: "MufflrBose", dependencies: ["MufflrCore"], swiftSettings: swiftSettings),
 
+        // Classic Bluetooth discovery and the RFCOMM transport.
+        .target(name: "MufflrBluetooth", dependencies: ["MufflrCore"], swiftSettings: swiftSettings),
+
         .testTarget(name: "MufflrCoreTests", dependencies: ["MufflrCore"], swiftSettings: swiftSettings),
         .testTarget(
             name: "MufflrBoseTests",
