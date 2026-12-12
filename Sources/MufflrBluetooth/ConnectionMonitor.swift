@@ -25,18 +25,32 @@ public final class ConnectionMonitor: NSObject {
         disconnectNotifications.removeAll()
     }
 
-    // IOBluetooth calls these on the main thread.
-    @objc private func deviceConnected(_ notification: IOBluetoothUserNotification, device: IOBluetoothDevice) {
+    // IOBluetooth doesn't document the callback thread, so hop to the main actor explicitly and pass
+    // only the (Sendable) address across.
+    @objc private nonisolated func deviceConnected(
+        _ notification: IOBluetoothUserNotification, device: IOBluetoothDevice
+    ) {
         let address = device.addressString ?? ""
-        if disconnectNotifications[address] == nil {
+        Task { @MainActor in self.connected(address: address) }
+    }
+
+    @objc private nonisolated func deviceDisconnected(
+        _ notification: IOBluetoothUserNotification, device: IOBluetoothDevice
+    ) {
+        let address = device.addressString ?? ""
+        Task { @MainActor in self.disconnected(address: address) }
+    }
+
+    private func connected(address: String) {
+        if disconnectNotifications[address] == nil, let device = IOBluetoothDevice(addressString: address) {
             disconnectNotifications[address] = device.register(
                 forDisconnectNotification: self, selector: #selector(deviceDisconnected(_:device:)))
         }
         onChange()
     }
 
-    @objc private func deviceDisconnected(_ notification: IOBluetoothUserNotification, device: IOBluetoothDevice) {
-        disconnectNotifications.removeValue(forKey: device.addressString ?? "")?.unregister()
+    private func disconnected(address: String) {
+        disconnectNotifications.removeValue(forKey: address)?.unregister()
         onChange()
     }
 }
