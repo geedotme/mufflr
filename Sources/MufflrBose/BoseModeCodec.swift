@@ -71,6 +71,9 @@ struct BoseModeRecord: Equatable, Sendable {
 enum BoseModeCatalog {
     static let quiet: UInt8 = 1
     static let aware: UInt8 = 2
+    /// Slots 0 and 1 always hold Quiet and Aware.
+    static let builtInSlots = 0..<2
+    static let slotCount = 4
 
     private static let all: [ModePreset] = [
         ModePreset(id: 1, name: "Quiet", symbol: "person"),
@@ -124,15 +127,20 @@ enum BoseModeCodec {
     }
 
     /// Builds the record to write for `mode` in `slot`, keeping unknown bytes from `existing`.
-    static func record(for mode: ListeningMode, slot: UInt8, existing: BoseModeRecord?) -> BoseModeRecord {
-        let presetID = UInt8(clamping: mode.presetID)
-        let cancelling = (0...BoseModeRecord.maxNoiseLevel).clamp(mode.noiseCancelling ?? BoseModeRecord.maxNoiseLevel)
+    ///
+    /// Returns nil for presets outside the catalog or an out-of-range noise level: the headphones
+    /// accept such records but the Bose app then hides the mode.
+    static func record(for mode: ListeningMode, slot: UInt8, existing: BoseModeRecord?) -> BoseModeRecord? {
+        guard BoseModeCatalog.addable.contains(where: { $0.id == mode.presetID }) else { return nil }
+        let cancelling = mode.noiseCancelling ?? BoseModeRecord.maxNoiseLevel
+        guard (0...BoseModeRecord.maxNoiseLevel).contains(cancelling) else { return nil }
+        let presetID = UInt8(mode.presetID)
         return BoseModeRecord(
             slot: slot,
             presetID: presetID,
             isDeletable: true,
             isInUse: true,
-            name: BoseModeCatalog.preset(presetID)?.name ?? mode.name,
+            name: BoseModeCatalog.preset(presetID)?.name ?? "",
             noiseLevel: UInt8(BoseModeRecord.maxNoiseLevel - cancelling),
             windBlock: mode.windBlock ?? false,
             reserved: existing?.presetID == presetID ? existing?.reserved ?? (0, 0) : (0, 0)

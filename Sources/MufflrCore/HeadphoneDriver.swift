@@ -1,11 +1,12 @@
 /// A change the app asks a driver to make.
 public enum DeviceCommand: Sendable, Equatable {
+    /// `slot` is a `ModeSlot.id`.
     case selectMode(slot: Int)
     /// Stores a mode in a slot. Fills the slot if it was empty.
     case saveMode(slot: Int, ListeningMode)
     case deleteMode(slot: Int)
     case setVolume(Int)
-    /// New values for every equalizer band, in band order.
+    /// New values for every equalizer band, in the order of `Equalizer.bands`.
     case setEqualizer([Int])
     /// Sets a setting. For a choice only `selected` is read; `options` may be empty.
     case setSetting(id: String, value: SettingValue)
@@ -23,6 +24,9 @@ public enum RefreshScope: Sendable {
 ///
 /// A driver turns the app's capability model into the headphones' own protocol. Drivers are
 /// created by a `DriverDescriptor` once a matching device has been found and its transport opened.
+///
+/// Methods throw `DriverError`. A driver must validate commands itself (ranges, slots, options)
+/// and never send a write it can't justify from what it read.
 public protocol HeadphoneDriver: Sendable {
     /// Reads state from the headphones and returns the whole, updated state.
     func refresh(_ scope: RefreshScope) async throws -> DeviceState

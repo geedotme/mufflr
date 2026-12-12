@@ -12,12 +12,16 @@ public enum BMAPError: Error, Equatable, Sendable {
 
 /// Sends BMAP requests over a transport and matches replies to them.
 ///
-/// Requests are sent one at a time; a reply is matched by its function address. Packets the
-/// headphones send on their own (for a function nobody asked for) are ignored.
+/// Requests are sent one at a time; a reply is matched by its function address and operator.
+/// Packets the headphones send on their own (for a function nobody asked for) are ignored.
+///
+/// A timeout means a late reply could still arrive and be mistaken for the answer to a later
+/// request, so after a timeout the client closes itself and the driver has to reconnect.
 public actor BMAPClient {
     private struct Pending {
         let token: Int
         let function: BMAPFunction
+        let accepted: Set<BMAPOperator>
         let continuation: CheckedContinuation<BMAPPacket, any Error>
     }
 
@@ -36,10 +40,11 @@ public actor BMAPClient {
         self.timeout = timeout
     }
 
-    /// Sends a request and returns the reply: STATUS, RESULT or PROCESSING.
+    /// Sends a request and returns the first reply with one of the `accepted` operators.
     ///
-    /// - Throws: `BMAPError.device` if the headphones reply with ERROR.
-    public func request(_ packet: BMAPPacket) async throws -> BMAPPacket {
+    /// - Throws: `BMAPError.device` if the headphones reply with ERROR, `BMAPError.timeout` if
+    ///   nothing arrives in time (the client is closed afterwards).
+    public func request(_ packet: BMAPPacket, accepting accepted: Set<BMAPOperator>) async throws -> BMAPPacket {
         await acquire()
         defer { release() }
         startReadingIfNeeded()
@@ -49,7 +54,8 @@ public actor BMAPClient {
         let token = nextToken
         let timeout = timeout
         return try await withCheckedThrowingContinuation { continuation in
-            pending = Pending(token: token, function: packet.function, continuation: continuation)
+            pending = Pending(
+                token: token, function: packet.function, accepted: accepted, continuation: continuation)
             Task { [transport] in
                 do {
                     try await transport.send(packet.encoded)
@@ -59,7 +65,7 @@ public actor BMAPClient {
             }
             Task {
                 try? await Task.sleep(for: timeout)
-                self.finish(token: token, with: .failure(BMAPError.timeout(packet.function)))
+                await self.timeOut(token: token, function: packet.function)
             }
         }
     }
@@ -95,14 +101,11 @@ public actor BMAPClient {
     private func receive(_ bytes: [UInt8]) {
         for packet in decoder.append(bytes) {
             guard let pending, pending.function == packet.function else { continue }
-            switch packet.op {
-            case .status, .result, .processing:
-                finish(token: pending.token, with: .success(packet))
-            case .error:
+            if packet.op == .error {
                 let code = packet.payload.first ?? 0
                 finish(token: pending.token, with: .failure(BMAPError.device(code: code, function: packet.function)))
-            case .set, .get, .setGet, .start:
-                continue
+            } else if pending.accepted.contains(packet.op) {
+                finish(token: pending.token, with: .success(packet))
             }
         }
     }
@@ -112,6 +115,15 @@ public actor BMAPClient {
         if let pending {
             finish(token: pending.token, with: .failure(BMAPError.disconnected))
         }
+    }
+
+    private func timeOut(token: Int, function: BMAPFunction) async {
+        guard let pending, pending.token == token else { return }
+        finish(token: token, with: .failure(BMAPError.timeout(function)))
+        // A late reply would be matched to the next request for the same function.
+        readTask?.cancel()
+        markClosed()
+        await transport.close()
     }
 
     private func finish(token: Int, with result: Result<BMAPPacket, any Error>) {
@@ -142,18 +154,18 @@ public actor BMAPClient {
 extension BMAPClient {
     /// Reads a function with GET and returns the reply payload.
     public func get(_ function: BMAPFunction, _ payload: [UInt8] = []) async throws -> [UInt8] {
-        try await request(BMAPPacket(function, .get, payload)).payload
+        try await request(BMAPPacket(function, .get, payload), accepting: [.status]).payload
     }
 
     /// Writes a function with SET_GET and returns the reply payload (the new value).
     @discardableResult
     public func setGet(_ function: BMAPFunction, _ payload: [UInt8]) async throws -> [UInt8] {
-        try await request(BMAPPacket(function, .setGet, payload)).payload
+        try await request(BMAPPacket(function, .setGet, payload), accepting: [.status]).payload
     }
 
     /// Runs a function with START and returns the reply payload.
     @discardableResult
     public func start(_ function: BMAPFunction, _ payload: [UInt8]) async throws -> [UInt8] {
-        try await request(BMAPPacket(function, .start, payload)).payload
+        try await request(BMAPPacket(function, .start, payload), accepting: [.processing, .result, .status]).payload
     }
 }

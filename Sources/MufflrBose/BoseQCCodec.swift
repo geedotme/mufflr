@@ -71,14 +71,21 @@ enum BoseQCCodec {
         guard !payload.isEmpty, payload.count.isMultiple(of: 4) else {
             throw BMAPError.malformedReply(BoseFunction.equalizer)
         }
-        let bands = stride(from: 0, to: payload.count, by: 4).map { offset in
+        var bands: [EqualizerBand] = []
+        for offset in stride(from: 0, to: payload.count, by: 4) {
+            let minimum = Int(Int8(bitPattern: payload[offset]))
+            let maximum = Int(Int8(bitPattern: payload[offset + 1]))
+            let value = Int(Int8(bitPattern: payload[offset + 2]))
             let id = Int(payload[offset + 3])
-            return EqualizerBand(
-                id: id,
-                name: bandNames.indices.contains(id) ? bandNames[id] : "Band \(id + 1)",
-                value: Int(Int8(bitPattern: payload[offset + 2])),
-                range: Int(Int8(bitPattern: payload[offset]))...Int(Int8(bitPattern: payload[offset + 1]))
-            )
+            // Never build a range from unchecked device data: `10...-10` would trap.
+            guard minimum < maximum, (minimum...maximum).contains(value), !bands.contains(where: { $0.id == id })
+            else { throw BMAPError.malformedReply(BoseFunction.equalizer) }
+            bands.append(
+                EqualizerBand(
+                    id: id,
+                    name: bandNames.indices.contains(id) ? bandNames[id] : "Band \(id + 1)",
+                    value: value,
+                    range: minimum...maximum))
         }
         return Equalizer(bands: bands.sorted { $0.id < $1.id }, presets: equalizerPresets)
     }
@@ -89,16 +96,19 @@ enum BoseQCCodec {
 
     // MARK: Settings
 
+    /// Only actions confirmed on hardware can be written. `0x0E` probably means "off" but is
+    /// unconfirmed, so it is shown when present and not offered otherwise.
     static let shortcutOptions: [(action: UInt8, option: SettingOption)] = [
         (0x10, SettingOption(id: "spotify", title: "Spotify")),
         (0x03, SettingOption(id: "battery", title: "Hear Battery Level")),
-        (0x0E, SettingOption(id: "off", title: "Off")),
     ]
 
     static let selfVoiceOptions = ["Off", "Low", "Medium", "High"]
 
+    /// Values confirmed on hardware. 5 minutes and 1 hour exist in the Bose app but their values are
+    /// unconfirmed, so they are only shown when the headphones already use them.
     static let autoOffOptions: [(minutes: UInt8, title: String)] = [
-        (0, "Never"), (5, "5 minutes"), (20, "20 minutes"), (40, "40 minutes"), (60, "1 hour"), (180, "3 hours"),
+        (0, "Never"), (20, "20 minutes"), (40, "40 minutes"), (180, "3 hours"),
     ]
 
     /// `01.09`: `80 09 <action> …`.
@@ -111,7 +121,7 @@ enum BoseQCCodec {
             selected = known.option.id
         } else {
             selected = "raw-\(action)"
-            options.append(SettingOption(id: selected, title: "Other"))
+            options.append(SettingOption(id: selected, title: action == 0x0E ? "Off" : "Other"))
         }
         return DeviceSetting(
             id: BoseSettingID.shortcut, title: "Shortcut Button",
@@ -151,7 +161,16 @@ enum BoseQCCodec {
     }
 
     static func autoOffWrite(optionID: String) -> [UInt8]? {
-        UInt8(optionID).map { [$0] }
+        guard let minutes = UInt8(optionID), autoOffOptions.contains(where: { $0.minutes == minutes }) else {
+            return nil
+        }
+        return [minutes]
+    }
+
+    /// The first byte of a flags reply; read-modify-write must never guess it.
+    static func flags(_ payload: [UInt8], _ function: BMAPFunction) throws -> UInt8 {
+        guard let flags = payload.first else { throw BMAPError.malformedReply(function) }
+        return flags
     }
 
     static let voicePromptsBit: UInt8 = 0x20

@@ -55,8 +55,32 @@ struct BMAPClientTests {
         await #expect(throws: BMAPError.timeout(BoseFunction.voicePrompts)) {
             try await client.setGet(BoseFunction.voicePrompts, [0xA1])
         }
-        // The client is still usable afterwards.
-        #expect(try await client.get(BoseFunction.battery).first == 0x3C)
+        // A late reply could be mistaken for the next answer, so the client closes itself.
+        await #expect(throws: BMAPError.disconnected) {
+            try await client.get(BoseFunction.battery)
+        }
+    }
+
+    @Test func lateReplyIsNeverMatchedToALaterRequest() async throws {
+        let headphones = FakeBoseHeadphones()
+        headphones.state.withLock { $0.delayedFunction = BoseFunction.volume }
+        let client = BMAPClient(transport: headphones, timeout: .milliseconds(50))
+        await #expect(throws: BMAPError.timeout(BoseFunction.volume)) {
+            try await client.setGet(BoseFunction.volume, [0x04])
+        }
+        headphones.state.withLock { $0.delayedFunction = nil }
+        await #expect(throws: BMAPError.disconnected) {
+            try await client.setGet(BoseFunction.volume, [0x19])
+        }
+    }
+
+    @Test func ignoresRepliesWithUnexpectedOperator() async throws {
+        let headphones = FakeBoseHeadphones()
+        let client = BMAPClient(transport: headphones, timeout: .milliseconds(50))
+        // A GET is answered with STATUS; a PROCESSING reply must not satisfy it.
+        await #expect(throws: BMAPError.timeout(BoseFunction.currentMode)) {
+            try await client.request(BMAPPacket(BoseFunction.currentMode, .start, [0x01, 0x00]), accepting: [.status])
+        }
     }
 
     @Test func serializesConcurrentRequests() async throws {
