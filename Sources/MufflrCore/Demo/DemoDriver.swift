@@ -1,0 +1,96 @@
+/// A driver that simulates headphones in memory.
+///
+/// Used for SwiftUI previews, UI development without hardware (`Mufflr --demo`) and tests.
+public actor DemoDriver: HeadphoneDriver {
+    private var state: DeviceState
+
+    public init(state: DeviceState = .demo) {
+        self.state = state
+    }
+
+    public func refresh(_ scope: RefreshScope) async throws -> DeviceState {
+        state
+    }
+
+    public func perform(_ command: DeviceCommand) async throws -> DeviceState {
+        switch command {
+        case .selectMode(let slot):
+            state.modes?.currentSlot = slot
+        case .saveMode(let slot, let mode):
+            state.modes?.slots[slot].mode = mode
+        case .deleteMode(let slot):
+            state.modes?.slots[slot].mode = nil
+            if state.modes?.currentSlot == slot { state.modes?.currentSlot = 0 }
+        case .setVolume(let value):
+            state.volume?.value = value
+        case .setEqualizer(let values):
+            state.equalizer = state.equalizer?.with(values: values)
+        case .setSetting(let id, let value):
+            guard let index = state.settings.firstIndex(where: { $0.id == id }) else { break }
+            switch (state.settings[index].value, value) {
+            case (.toggle, .toggle):
+                state.settings[index].value = value
+            case (.choice(_, let options), .choice(let selected, _)):
+                state.settings[index].value = .choice(selected: selected, options: options)
+            default:
+                break
+            }
+        }
+        return state
+    }
+
+    public func close() async {}
+}
+
+extension DeviceState {
+    /// Sample state used by the demo driver and previews.
+    public static let demo = DeviceState(
+        info: DeviceInfo(name: "Demo Headphones", model: "Demo Headphones", firmware: "1.0.0"),
+        battery: Battery(percent: 60),
+        modes: ListeningModes(
+            slots: [
+                ModeSlot(
+                    id: 0,
+                    mode: ListeningMode(
+                        presetID: 1, name: "Quiet", symbol: "person", summary: "Full noise cancelling"),
+                    isEditable: false),
+                ModeSlot(
+                    id: 1,
+                    mode: ListeningMode(
+                        presetID: 2, name: "Aware", symbol: "sun.max", summary: "Hear your surroundings"),
+                    isEditable: false),
+                ModeSlot(
+                    id: 2,
+                    mode: ListeningMode(
+                        presetID: 8, name: "Outdoor", symbol: "mountain.2", noiseCancelling: 10, windBlock: true),
+                    isEditable: true),
+                ModeSlot(id: 3, mode: nil, isEditable: true),
+            ],
+            currentSlot: 0,
+            catalog: [
+                ModePreset(id: 8, name: "Outdoor", symbol: "mountain.2"),
+                ModePreset(id: 13, name: "Focus", symbol: "lightbulb"),
+                ModePreset(id: 12, name: "Music", symbol: "music.note"),
+            ]
+        ),
+        volume: Level(value: 14, range: 0...32),
+        equalizer: Equalizer(
+            bands: [
+                EqualizerBand(id: 0, name: "Bass", value: 0, range: -10...10),
+                EqualizerBand(id: 1, name: "Mid", value: 0, range: -10...10),
+                EqualizerBand(id: 2, name: "Treble", value: 0, range: -10...10),
+            ],
+            presets: [EqualizerPreset(name: "Bass Boost", values: [6, 0, 0])]
+        ),
+        settings: [
+            DeviceSetting(
+                id: "voicePrompts", title: "Voice Prompts", hint: "Spoken battery and connection alerts.",
+                value: .toggle(false)),
+            DeviceSetting(
+                id: "autoOff", title: "Auto-Off", hint: "Power off after this long with no audio.",
+                value: .choice(
+                    selected: "0",
+                    options: [SettingOption(id: "0", title: "Never"), SettingOption(id: "20", title: "20 minutes")])),
+        ]
+    )
+}
