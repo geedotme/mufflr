@@ -82,7 +82,7 @@ struct Navigator {
     var pop: () -> Void
 }
 
-/// Settings…, About and Quit, at the bottom of the home page.
+/// Settings, About and Quit, at the bottom of the home page.
 struct PanelFooter: View {
     var navigate: Navigator
 
@@ -90,7 +90,7 @@ struct PanelFooter: View {
         VStack(spacing: 0) {
             Divider().padding(.bottom, 6)
             HStack(spacing: 14) {
-                Button("Settings…") { navigate.push(.settings) }
+                Button("Settings") { navigate.push(.settings) }
                     .keyboardShortcut(",")
                 Button("About") {
                     NSApp.activate()
