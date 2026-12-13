@@ -79,6 +79,12 @@ public enum HeadphoneDiscovery {
     }
 
     /// Asks macOS to connect to paired headphones. Returns `false` if they are off or out of range.
+    /// Asks macOS to drop its Bluetooth connection to the headphones. Other devices stay connected.
+    public static func closeBluetoothConnection(_ headphones: DiscoveredHeadphones) -> Bool {
+        guard let device = IOBluetoothDevice(addressString: headphones.address) else { return false }
+        return !device.isConnected() || device.closeConnection() == kIOReturnSuccess
+    }
+
     public static func openBluetoothConnection(_ headphones: DiscoveredHeadphones) async -> Bool {
         guard let device = IOBluetoothDevice(addressString: headphones.address) else { return false }
         if device.isConnected() { return true }
