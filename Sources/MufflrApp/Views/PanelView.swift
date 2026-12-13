@@ -8,6 +8,7 @@ enum Page: Hashable {
     case equalizer
     case settings
     case modes
+    case devices
     case addMode(slot: Int)
 }
 
@@ -67,6 +68,8 @@ struct PanelView: View {
             SettingsView(navigate: navigate)
         case .modes:
             ModesView(navigate: navigate)
+        case .devices:
+            DevicesView(navigate: navigate)
         case .addMode(let slot):
             AddModeView(slot: slot, navigate: navigate)
         }

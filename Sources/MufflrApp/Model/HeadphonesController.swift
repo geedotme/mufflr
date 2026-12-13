@@ -24,6 +24,8 @@ final class HeadphonesController {
     private(set) var state: DeviceState?
     /// Name of the known headphones, shown even while disconnected.
     private(set) var deviceName: String?
+    /// Addresses of paired devices with a connect or disconnect in progress.
+    private(set) var busySources: Set<String> = []
     /// Last error, shown briefly at the bottom of the panel.
     private(set) var errorMessage: String?
 
@@ -144,6 +146,7 @@ final class HeadphonesController {
         pollTask = nil
         queued.removeAll()
         running.removeAll()
+        busySources = []
         confirmed = nil
         state = nil
         if let driver {
@@ -217,6 +220,14 @@ final class HeadphonesController {
         submit(.setSetting(id: id, value: value), key: "setting-\(id)")
     }
 
+    func connectSource(_ address: String) {
+        submit(.connectSource(address: address), key: "source-\(address)")
+    }
+
+    func disconnectSource(_ address: String) {
+        submit(.disconnectSource(address: address), key: "source-\(address)")
+    }
+
     /// Queues a command. Only the newest command per key is sent: dragging a slider produces many
     /// values and the intermediate ones are skipped while a write is in flight. The driver runs
     /// commands one at a time in the order they arrive.
@@ -251,11 +262,19 @@ final class HeadphonesController {
 
     /// Shows the confirmed state with pending changes applied.
     private func publish() {
+        let pending = Array(running.values) + Array(queued.values)
+        busySources = Set(
+            pending.compactMap { command in
+                switch command {
+                case .connectSource(let address), .disconnectSource(let address): address
+                default: nil
+                }
+            })
         guard var shown = confirmed else {
             state = nil
             return
         }
-        for command in Array(running.values) + Array(queued.values) {
+        for command in pending {
             Self.apply(command, to: &shown)
         }
         state = shown
@@ -284,6 +303,10 @@ final class HeadphonesController {
             default:
                 break
             }
+        case .connectSource, .disconnectSource:
+            // Connecting takes seconds and can fail, so the list keeps showing the real state while
+            // `busySources` marks the device as in progress.
+            break
         }
     }
 
