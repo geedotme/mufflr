@@ -62,17 +62,31 @@ public enum HeadphoneDiscovery {
         guard let device = IOBluetoothDevice(addressString: headphones.address) else {
             throw BluetoothError.deviceNotFound
         }
-        var channelID = rfcommChannel(of: device, serviceUUID: headphones.driver.serviceUUID)
-        if channelID == nil {
-            // Cached SDP records can be missing or stale; ask the headphones.
-            await refreshServices(of: device)
-            channelID = rfcommChannel(of: device, serviceUUID: headphones.driver.serviceUUID)
+        // Headphones can move their RFCOMM channels between connections (the QC Headphones have used
+        // 8 and 9), and right after connecting they need a moment before the channel accepts. So a
+        // failed open waits, refreshes the cached SDP records and tries again.
+        var lastError: any Error = BluetoothError.serviceNotFound
+        for attempt in 0..<connectAttempts {
+            if attempt > 0 {
+                try? await Task.sleep(for: .seconds(1))
+                await refreshServices(of: device)
+            }
+            guard let channelID = rfcommChannel(of: device, serviceUUID: headphones.driver.serviceUUID) else {
+                lastError = BluetoothError.serviceNotFound
+                continue
+            }
+            logger.info("Opening \(headphones.driver.id, privacy: .public) on RFCOMM channel \(channelID)")
+            do {
+                let transport = try RFCOMMTransport.open(device: device, channelID: channelID)
+                return headphones.driver.makeDriver(transport)
+            } catch {
+                lastError = error
+            }
         }
-        guard let channelID else { throw BluetoothError.serviceNotFound }
-        logger.info("Opening \(headphones.driver.id, privacy: .public) on RFCOMM channel \(channelID)")
-        let transport = try RFCOMMTransport.open(device: device, channelID: channelID)
-        return headphones.driver.makeDriver(transport)
+        throw lastError
     }
+
+    private static let connectAttempts = 4
 
     public static func isConnected(_ headphones: DiscoveredHeadphones) -> Bool {
         IOBluetoothDevice(addressString: headphones.address)?.isConnected() ?? false
