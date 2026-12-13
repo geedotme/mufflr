@@ -3,7 +3,8 @@
 #
 # Usage: scripts/build-app.sh [debug|release]
 #   VERSION=0.1.0 BUILD=1 SIGN_IDENTITY="Developer ID Application: …" scripts/build-app.sh release
-# Without SIGN_IDENTITY the app is ad-hoc signed, which is enough to run it locally.
+#   UNIVERSAL=1 scripts/build-app.sh release   # one app for Apple silicon and Intel
+# Without SIGN_IDENTITY the app is signed with "Mufflr Local Signing" if it exists, otherwise ad hoc.
 set -euo pipefail
 
 configuration="${1:-release}"
@@ -22,8 +23,12 @@ if [[ -z "${SIGN_IDENTITY:-}" ]] && security find-certificate -c "$local_identit
 else
   identity="${SIGN_IDENTITY:--}"
 fi
-swift build --configuration "$configuration" --product Mufflr
-bin="$(swift build --configuration "$configuration" --show-bin-path)"
+arch_flags=()
+if [[ -n "${UNIVERSAL:-}" ]]; then
+  arch_flags=(--arch arm64 --arch x86_64)
+fi
+swift build --configuration "$configuration" --product Mufflr "${arch_flags[@]}"
+bin="$(swift build --configuration "$configuration" --show-bin-path "${arch_flags[@]}")"
 
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
