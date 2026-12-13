@@ -66,6 +66,7 @@ struct HomeView: View {
 /// "MODES" header with the edit button, and a button per mode.
 private struct ModesStrip: View {
     @Environment(HeadphonesController.self) private var controller
+    @Namespace private var selection
     var modes: ListeningModes
     var navigate: Navigator
 
@@ -98,43 +99,52 @@ private struct ModesStrip: View {
             .padding(.top, 6)
 
             GlassEffectContainer(spacing: 8) {
-                HStack(spacing: 0) {
+                HStack(spacing: 4) {
                     ForEach(modes.filledSlots) { slot in
                         if let mode = slot.mode {
-                            ModeButton(mode: mode, isSelected: modes.currentSlot == slot.id) {
+                            ModeButton(
+                                mode: mode, isSelected: modes.currentSlot == slot.id, selection: selection
+                            ) {
                                 controller.selectMode(slot: slot.id)
                             }
-                            .frame(maxWidth: .infinity)
                         }
                     }
                 }
+                .animation(.smooth(duration: 0.3), value: modes.currentSlot)
             }
-            .padding(.horizontal, 4)
+            .padding(.horizontal, 10)
             .padding(.top, 6)
         }
     }
 }
 
+/// A mode in the strip. The selected one sits on a tinted glass card, which morphs
+/// between modes as the selection changes.
 private struct ModeButton: View {
     var mode: ListeningMode
     var isSelected: Bool
+    var selection: Namespace.ID
     var action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            VStack(spacing: 5) {
+            VStack(spacing: 6) {
                 Image(systemName: mode.symbol)
-                    .font(.system(size: 18))
-                    .foregroundStyle(isSelected ? .white : .primary)
-                    .frame(width: 42, height: 42)
-                    .glassEffect(
-                        isSelected ? .regular.tint(.accentColor).interactive() : .regular.interactive(), in: .circle)
+                    .font(.system(size: 19, weight: isSelected ? .semibold : .regular))
+                    .frame(height: 26)
                 Text(mode.name)
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(isSelected ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
+                    .font(.system(size: 11.5, weight: isSelected ? .semibold : .regular))
                     .lineLimit(1)
             }
-            .contentShape(.rect)
+            .foregroundStyle(isSelected ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 10)
+            .contentShape(.rect(cornerRadius: 14))
+            .glassEffect(
+                isSelected ? .regular.tint(.accentColor.opacity(0.6)).interactive() : .identity,
+                in: .rect(cornerRadius: 14)
+            )
+            .glassEffectID(isSelected ? "selection" : mode.name, in: selection)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
