@@ -86,7 +86,7 @@ struct PanelFooter: View {
     var body: some View {
         VStack(spacing: 0) {
             Divider().padding(.bottom, 6)
-            HStack(spacing: 4) {
+            HStack(spacing: 14) {
                 Button("Settings…") { navigate.push(.settings) }
                     .keyboardShortcut(",")
                 Button("About") {
