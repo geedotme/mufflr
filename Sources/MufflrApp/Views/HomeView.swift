@@ -29,7 +29,12 @@ struct HomeView: View {
                         value: equalizer.isFlat ? "Flat" : equalizer.matchingPreset?.name ?? "Custom"
                     ) { navigate.push(.equalizer) }
                 }
-                if let source = controller.sourceName {
+                if let devices = state.sourceDevices, !devices.isEmpty {
+                    NavigationRow(
+                        title: "Devices", systemImage: "laptopcomputer.and.iphone",
+                        value: devicesSummary(devices)
+                    ) { navigate.push(.devices) }
+                } else if let source = controller.sourceName {
                     HStack(spacing: 10) {
                         Image(systemName: "laptopcomputer").frame(width: 20)
                         Text("Playing From")
@@ -43,6 +48,15 @@ struct HomeView: View {
             .padding(.top, 6)
             PanelFooter(navigate: navigate)
         }
+    }
+
+    /// "Playing from Pixel", or how many devices are connected when nothing is playing.
+    private func devicesSummary(_ devices: [SourceDevice]) -> String {
+        if let playing = devices.first(where: { $0.address == state.activeSource?.address }) {
+            return playing.isThisDevice ? "Playing from this Mac" : "Playing from \(playing.name)"
+        }
+        let count = devices.filter(\.isConnected).count
+        return count == 1 ? "1 connected" : "\(count) connected"
     }
 
     private var hero: some View {

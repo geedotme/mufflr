@@ -18,7 +18,7 @@
             controller.start()
             let pages: [(String, [Page])] = [
                 ("home", []), ("equalizer", [.equalizer]), ("settings", [.settings]),
-                ("modes", [.modes]), ("add-mode", [.modes, .addMode(slot: 3)]),
+                ("modes", [.modes]), ("add-mode", [.modes, .addMode(slot: 3)]), ("devices", [.devices]),
             ]
 
             Task { @MainActor in
