@@ -47,6 +47,14 @@ make app          # builds dist/Mufflr.app (ad-hoc signed)
 open dist/Mufflr.app
 ```
 
+Ad-hoc builds get a new identity every time, so macOS asks for Bluetooth permission again after each
+rebuild. To keep the permission, create a local signing certificate once; later builds use it
+automatically:
+
+```sh
+scripts/create-local-signing-identity.sh
+```
+
 Other targets:
 
 ```sh
