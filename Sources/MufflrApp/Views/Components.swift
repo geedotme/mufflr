@@ -136,12 +136,9 @@ struct CapsuleSlider: View {
                     .fill(.white)
                     .shadow(color: .black.opacity(0.15), radius: 1.5, y: 1)
                     .frame(width: max(32, proxy.size.width * fraction))
-                HStack {
-                    Image(systemName: systemImage).foregroundStyle(.black.opacity(0.65))
-                    Spacer()
-                    Text("\(value)").font(.system(size: 12)).monospacedDigit().foregroundStyle(.secondary)
-                }
-                .padding(.horizontal, 10)
+                Image(systemName: systemImage)
+                    .foregroundStyle(.black.opacity(0.65))
+                    .padding(.horizontal, 10)
             }
             .contentShape(.capsule)
             .gesture(
