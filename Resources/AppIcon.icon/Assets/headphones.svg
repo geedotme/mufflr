@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- Mufflr's own headphones glyph (not an SF Symbol, which may not be used in app icons). -->
+  <path d="M 272 600 V 530 A 240 240 0 0 1 752 530 V 600" fill="none" stroke="#FFFFFF" stroke-width="72" stroke-linecap="round"/>
+  <rect x="196" y="520" width="168" height="300" rx="78" fill="#FFFFFF"/>
+  <rect x="660" y="520" width="168" height="300" rx="78" fill="#FFFFFF"/>
+</svg>

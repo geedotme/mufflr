@@ -24,6 +24,12 @@ cp "$bin/Mufflr" "$app/Contents/MacOS/Mufflr"
 sed -e "s/\$(VERSION)/$version/" -e "s/\$(BUILD)/$build/" Resources/Info.plist > "$app/Contents/Info.plist"
 plutil -lint -s "$app/Contents/Info.plist"
 
+# App icon: Resources/AppIcon.icon is an Icon Composer document. actool turns it into Assets.car
+# (Liquid Glass icon) plus AppIcon.icns for older consumers.
+xcrun actool "$root/Resources/AppIcon.icon" --compile "$app/Contents/Resources" --app-icon AppIcon \
+  --platform macosx --minimum-deployment-target 26.0 \
+  --output-partial-info-plist "$root/.build/AppIcon-partial.plist" --errors --warnings >/dev/null
+
 if [[ "$identity" == "-" ]]; then
   # Ad hoc: fine for running locally, not for distribution.
   codesign --force --options runtime --timestamp=none --sign - "$app"
