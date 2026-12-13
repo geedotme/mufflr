@@ -242,6 +242,63 @@ struct BoseQCDriverTests {
         #expect(state.battery?.percent == 50)
         #expect(state.modes?.current?.name == "Aware")
     }
+
+    @Test func readsPairedDevices() async throws {
+        let state = try await driver.refresh(.full)
+        let devices = try #require(state.sourceDevices)
+        #expect(devices.map(\.name) == ["Test Mac", "Test Phone"])
+        #expect(devices.map(\.address) == ["11-22-33-44-55-66", "11-22-33-44-55-77"])
+        #expect(devices.map(\.isConnected) == [true, true])
+        #expect(devices.map(\.isThisDevice) == [true, false])
+
+        // Names are read once; live refreshes only re-read the list.
+        headphones.state.withLock { $0.connectedMask = 0x01 }
+        let live = try await driver.refresh(.live)
+        #expect(live.sourceDevices?.map(\.isConnected) == [true, false])
+        let infoReads = headphones.sentPackets.filter { $0.function == BoseFunction.pairedDeviceInfo }
+        #expect(infoReads.count == 2)
+    }
+
+    @Test func disconnectsAndReconnectsAPhone() async throws {
+        _ = try await driver.refresh(.full)
+        let phone = "11-22-33-44-55-77"
+        var state = try await driver.perform(.disconnectSource(address: phone))
+        #expect(state.sourceDevices?.last?.isConnected == false)
+        #expect(
+            headphones.sentPackets.contains {
+                $0.function == BoseFunction.disconnectSource && $0.op == .start && $0.payload == RecordedReplies.phone
+            })
+
+        state = try await driver.perform(.connectSource(address: phone))
+        #expect(state.sourceDevices?.last?.isConnected == true)
+        #expect(
+            headphones.sentPackets.contains {
+                $0.function == BoseFunction.connectSource && $0.op == .start
+                    && $0.payload == [0x00] + RecordedReplies.phone
+            })
+    }
+
+    @Test func refusesToDisconnectThisMacOrUnknownDevices() async throws {
+        _ = try await driver.refresh(.full)
+        await #expect(throws: DriverError.unsupported) {
+            try await driver.perform(.disconnectSource(address: "11-22-33-44-55-66"))
+        }
+        await #expect(throws: DriverError.unsupported) {
+            try await driver.perform(.connectSource(address: "AA-BB-CC-DD-EE-FF"))
+        }
+        #expect(!headphones.sentPackets.contains { $0.op == .start })
+    }
+
+    @Test func connectThatNeverHappensIsReported() async throws {
+        headphones.state.withLock {
+            $0.connectedMask = 0x01
+            $0.connectNeverCompletes = true
+        }
+        _ = try await driver.refresh(.full)
+        await #expect(throws: DriverError.verificationFailed) {
+            try await driver.perform(.connectSource(address: "11-22-33-44-55-77"))
+        }
+    }
 }
 
 @Suite("Bose codec")
@@ -277,6 +334,18 @@ struct BoseQCCodecTests {
         #expect(throws: BMAPError.self) {
             try BoseQCCodec.equalizer([0xF6, 0x0A, 0x00, 0x00, 0xF6, 0x0A, 0x00, 0x00])
         }
+    }
+
+    @Test func parsesAndRejectsPairedDeviceLists() throws {
+        let list = try BoseQCCodec.pairedDevices([0x02] + RecordedReplies.mac + RecordedReplies.phone)
+        #expect(list.map(\.isConnected) == [false, true])
+        #expect(throws: BMAPError.self) { try BoseQCCodec.pairedDevices([0x01, 0x11, 0x22]) }
+        #expect(throws: BMAPError.self) { try BoseQCCodec.pairedDevices([]) }
+        #expect(throws: BMAPError.self) {
+            try BoseQCCodec.pairedDeviceName(RecordedReplies.mac + [0x01, 0x02, 0x03], address: "11-22-33-44-55-77")
+        }
+        #expect(BoseQCCodec.addressBytes("11-22-33-44-55-77") == RecordedReplies.phone)
+        #expect(BoseQCCodec.addressBytes("11-22-33") == nil)
     }
 
     @Test func noAudioSourceWhenIdle() {

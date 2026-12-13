@@ -26,6 +26,11 @@ public actor BoseQCDriver: HeadphoneDriver {
     private var state = DeviceState(info: DeviceInfo(name: "Bose QC Headphones", model: descriptor.displayName))
     private var records: [Int: BoseModeRecord] = [:]
     private var slotMask: UInt8 = 0
+    /// Names of paired devices by address. Names rarely change, so they're read once per connection.
+    private var deviceNames: [String: String] = [:]
+    private var localAddress: String?
+    /// How many times to re-read the paired list while waiting for a device to connect or disconnect.
+    private let connectionChecks = 30
 
     public init(client: BMAPClient, settleDelay: Duration = .milliseconds(300)) {
         self.client = client
@@ -83,6 +88,7 @@ public actor BoseQCDriver: HeadphoneDriver {
         state.battery = try BoseQCCodec.battery(await client.get(BoseFunction.battery))
 
         if scope == .full {
+            deviceNames = [:]
             if let name = try await optional({ try BoseQCCodec.name(await self.client.get(BoseFunction.name)) }) {
                 state.info.name = name
             }
@@ -99,8 +105,37 @@ public actor BoseQCDriver: HeadphoneDriver {
             try await readModes(recordsToo: false)
         }
         state.volume = try await optional { try BoseQCCodec.volume(await self.client.get(BoseFunction.volume)) }
+        try await readActiveSource()
+        state.sourceDevices = try await optional { try await self.readSourceDevices() }
+    }
+
+    private func readActiveSource() async throws {
         state.activeSource =
             try await optional { BoseQCCodec.audioSource(try await self.client.get(BoseFunction.audioSource)) } ?? nil
+    }
+
+    /// Reads the paired list, plus the name of any device seen for the first time.
+    private func readSourceDevices() async throws -> [SourceDevice] {
+        if localAddress == nil {
+            localAddress = try await optional {
+                try BoseQCCodec.localAddress(await self.client.get(BoseFunction.localAddress))
+            }
+        }
+        var devices: [SourceDevice] = []
+        for entry in try BoseQCCodec.pairedDevices(await client.get(BoseFunction.pairedDevices)) {
+            if deviceNames[entry.address] == nil, let bytes = BoseQCCodec.addressBytes(entry.address) {
+                deviceNames[entry.address] = try await optional {
+                    try BoseQCCodec.pairedDeviceName(
+                        await self.client.get(BoseFunction.pairedDeviceInfo, bytes), address: entry.address)
+                }
+            }
+            let name = deviceNames[entry.address].flatMap { $0.isEmpty ? nil : $0 } ?? "Unknown Device"
+            devices.append(
+                SourceDevice(
+                    address: entry.address, name: name, isConnected: entry.isConnected,
+                    isThisDevice: entry.address == localAddress))
+        }
+        return devices
     }
 
     private func readSettings() async throws {
@@ -183,7 +218,50 @@ public actor BoseQCDriver: HeadphoneDriver {
 
         case .deleteMode(let slot):
             try await deleteMode(slot: slot)
+
+        case .connectSource(let address):
+            try await connectSource(address)
+
+        case .disconnectSource(let address):
+            try await disconnectSource(address)
         }
+    }
+
+    private func connectSource(_ address: String) async throws {
+        let devices = try await readSourceDevices()
+        state.sourceDevices = devices
+        guard let device = devices.first(where: { $0.address == address }),
+            let bytes = BoseQCCodec.addressBytes(address)
+        else { throw DriverError.unsupported }
+        guard !device.isConnected else { return }
+        // The headphones answer PROCESSING right away and connect a few seconds later.
+        _ = try await client.start(BoseFunction.connectSource, [0x00] + bytes)
+        try await waitForSource(address, connected: true)
+    }
+
+    private func disconnectSource(_ address: String) async throws {
+        let devices = try await readSourceDevices()
+        state.sourceDevices = devices
+        guard let device = devices.first(where: { $0.address == address }), !device.isThisDevice,
+            let bytes = BoseQCCodec.addressBytes(address)
+        else { throw DriverError.unsupported }
+        guard device.isConnected else { return }
+        // No reply comes back; the paired list shows when the device has gone.
+        try await client.send(BMAPPacket(BoseFunction.disconnectSource, .start, bytes))
+        try await waitForSource(address, connected: false)
+    }
+
+    private func waitForSource(_ address: String, connected: Bool) async throws {
+        for _ in 0..<connectionChecks {
+            try await Task.sleep(for: settleDelay)
+            let devices = try await readSourceDevices()
+            state.sourceDevices = devices
+            if devices.first(where: { $0.address == address })?.isConnected == connected {
+                try await readActiveSource()
+                return
+            }
+        }
+        throw DriverError.verificationFailed
     }
 
     private func setEqualizer(_ values: [Int]) async throws {
