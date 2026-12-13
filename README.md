@@ -2,97 +2,65 @@
 
 <h1 align="center">Mufflr</h1>
 
-<p align="center">Control your headphones from the Mac menu bar.</p>
+<p align="center">Your headphones, in the Mac menu bar.</p>
 
-Mufflr is a small, open-source macOS menu bar app for headphones whose makers only ship phone apps.
-It talks to the headphones directly over Bluetooth, so there is no account, no cloud and no phone needed.
+<p align="center">
+  <a href="https://github.com/geedotme/mufflr/releases/latest/download/Mufflr.zip"><b>Download for macOS</b></a>
+  ·
+  <a href="https://github.com/geedotme/mufflr/releases">All releases</a>
+</p>
 
-> **Status: 0.1 (early).** Only the Bose QuietComfort Headphones (2023) are supported so far.
-> Mufflr is built so other headphones can be added. See [Adding a device](CONTRIBUTING.md#adding-a-device).
+<p align="center"><img src="docs/assets/screenshots/hero.jpg" alt="Mufflr's panel open below its menu bar icon"></p>
 
-## Features
+Some headphones only come with a phone app. Mufflr puts their controls on your Mac, one click away in
+the menu bar. It talks to the headphones directly over Bluetooth: no account, no cloud, no phone.
 
-- Battery level
-- Switch listening modes; edit custom modes (noise cancelling level, Wind Block), add and delete them
-- Volume
-- 3-band equalizer with presets
-- Headphone settings: Shortcut Button, Self Voice, Auto-Off, Voice Prompts, Remember My Mode, Multipoint
-- Launch at login
+<p align="center">
+  <img src="docs/assets/screenshots/home.jpg" width="24%" alt="Battery, modes and volume">
+  <img src="docs/assets/screenshots/equalizer.jpg" width="24%" alt="Equalizer">
+  <img src="docs/assets/screenshots/devices.jpg" width="24%" alt="Paired devices">
+  <img src="docs/assets/screenshots/home-light.jpg" width="24%" alt="Light appearance">
+</p>
 
-## Supported headphones
+## What it does
 
-| Headphones | Status |
-|---|---|
-| Bose QuietComfort Headphones (2023) | Supported |
+- Battery level at a glance
+- Listening modes: switch, add, edit noise cancelling and Wind Block, delete
+- Volume and a 3-band equalizer with presets
+- Paired devices: see what's playing, connect or disconnect your phone or the Mac
+- Headphone settings: Shortcut Button, Self Voice, Auto-Off, Voice Prompts, Multipoint and more
 
-Support levels:
+Works with the **Bose QuietComfort Headphones (2023)** on **macOS 26** or later. Other headphones can be
+added; see [Adding a device](CONTRIBUTING.md#adding-a-device).
 
-- **Supported**: tested end to end by a maintainer on real hardware.
-- **Community**: added and tested by a contributor who owns the device.
-- **Experimental**: reads work, some writes are untested.
+## Install
 
-## Requirements
+1. [Download Mufflr](https://github.com/geedotme/mufflr/releases/latest/download/Mufflr.zip), unzip it
+   and drag **Mufflr** to Applications.
+2. Open it. Mufflr isn't notarized by Apple yet, so macOS blocks it the first time. Click **Done**,
+   then go to **System Settings › Privacy & Security** and click **Open Anyway**.
+3. Allow Bluetooth when asked. The headphones icon appears in the menu bar.
 
-- macOS 26 (Tahoe) or later
-- Headphones paired with the Mac in System Settings › Bluetooth
+Pair your headphones with the Mac in System Settings › Bluetooth first. On a MacBook with a notch and a
+full menu bar, the icon can hide behind the notch; ⌘-drag other icons out of the way to make room.
 
 ## Build from source
 
-You need Xcode 26 or later (Swift 6.2+).
-
-Clone this repository, then from its folder:
+Needs Xcode 26 or later.
 
 ```sh
-make app          # builds dist/Mufflr.app (ad-hoc signed)
-open dist/Mufflr.app
+make app      # builds dist/Mufflr.app
+make test     # runs the tests
+make demo     # runs with simulated headphones, no hardware needed
 ```
 
-Ad-hoc builds get a new identity every time, so macOS asks for Bluetooth permission again after each
-rebuild. To keep the permission, create a local signing certificate once; later builds use it
-automatically:
-
-```sh
-scripts/create-local-signing-identity.sh
-```
-
-Other targets:
-
-```sh
-make test         # run unit tests
-make run          # build and launch
-make demo         # run against simulated headphones, no hardware needed
-make lint         # check formatting with swift-format
-```
-
-The first time Mufflr connects, macOS asks for Bluetooth permission.
-
-## How it works
-
-Mufflr is split into small modules:
-
-```
-MufflrApp        SwiftUI menu bar app
-  └─ MufflrCore  device-independent model: capabilities, commands, driver and transport protocols
-       ├─ MufflrBose       Bose BMAP protocol and the QC Headphones driver
-       └─ MufflrBluetooth  device discovery and the RFCOMM transport (IOBluetooth)
-```
-
-The app only knows about capabilities (battery, modes, equalizer, settings…). Each driver says which
-capabilities its headphones have, so adding a new brand means writing a driver, not changing the UI.
-See [docs/architecture.md](docs/architecture.md), and [docs/devices](docs/devices) for what is known
-about each device's protocol.
-
-## Contributing
-
-Contributions are welcome, especially support for new headphones. Read [CONTRIBUTING.md](CONTRIBUTING.md).
+To keep the Bluetooth permission across rebuilds, run `scripts/create-local-signing-identity.sh` once.
+[docs/architecture.md](docs/architecture.md) explains how the app and its device drivers fit together.
 
 ## License
 
-Mufflr is free software, licensed under the [GNU General Public License v3.0](LICENSE).
+Free and open source under the [GNU GPL v3](LICENSE). Contributions welcome; see
+[CONTRIBUTING.md](CONTRIBUTING.md).
 
-## Disclaimer
-
-Mufflr is an independent project. It is not affiliated with, endorsed by or sponsored by Bose Corporation
-or any other headphone maker. Product names are trademarks of their owners and are used only to describe
-compatibility. The protocol support was built by observing the headphones' own Bluetooth traffic.
-Use at your own risk.
+Mufflr is an independent project, not affiliated with or endorsed by Bose or any other headphone maker.
+Product names are trademarks of their owners and are used only to describe compatibility.
