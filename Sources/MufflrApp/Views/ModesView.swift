@@ -69,10 +69,7 @@ struct ModesView: View {
     }
 
     private func summary(of mode: ListeningMode) -> String? {
-        var parts: [String] = []
-        if let level = mode.noiseCancelling { parts.append("Noise \(level)") }
-        if let wind = mode.windBlock { parts.append("Wind Block \(wind ? "on" : "off")") }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+        mode.windBlock.map { "Wind Block \($0 ? "on" : "off")" }
     }
 
     private func note(for modes: ListeningModes) -> String {
@@ -95,13 +92,9 @@ private struct ModeEditor: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if mode.noiseCancelling != nil {
-                HStack {
-                    Text("Noise cancelling")
-                    Spacer()
-                    Text("\(Int(level))").monospacedDigit().foregroundStyle(.secondary)
-                }
-                .font(.system(size: 12))
-                .frame(height: 22)
+                Text("Noise cancelling")
+                    .font(.system(size: 12))
+                    .frame(height: 22)
                 Slider(
                     value: $level, in: Double(range.lowerBound)...Double(range.upperBound), step: 1
                 ) {
