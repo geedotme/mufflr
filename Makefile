@@ -1,4 +1,4 @@
-.PHONY: build test app run demo snapshots icon lint format clean
+.PHONY: build test app run release demo snapshots icon lint format clean
 
 build:
 	swift build
@@ -11,6 +11,10 @@ app:
 
 run: app
 	open dist/Mufflr.app
+
+# Universal app zipped as dist/Mufflr.zip, ready to attach to a GitHub release.
+release:
+	scripts/package-release.sh
 
 # Runs against simulated headphones; no hardware needed.
 demo:
