@@ -19,6 +19,10 @@ enum RecordedReplies {
     static let slotMask: [UInt8] = [0x04, 0x07]
     static let currentMode: [UInt8] = [0x00]
     static let audioSource: [UInt8] = [0x00, 0x02, 0x01, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66]
+    /// This Mac, then a phone. Real replies list paired devices in this shape.
+    static let mac: [UInt8] = [0x11, 0x22, 0x33, 0x44, 0x55, 0x66]
+    static let phone: [UInt8] = [0x11, 0x22, 0x33, 0x44, 0x55, 0x77]
+    static let pairedDevices: [(address: [UInt8], name: String)] = [(mac, "Test Mac"), (phone, "Test Phone")]
 
     static func record(
         slot: UInt8, preset: UInt8, deletable: Bool, inUse: Bool, name: String, noise: UInt8, wind: Bool
@@ -72,6 +76,11 @@ final class FakeBoseHeadphones: ByteTransport {
         var rejectRecordWrites = false
         /// Answer a GET for slot `key` with the record of slot `value`.
         var swappedRecords: [UInt8: UInt8] = [:]
+        var pairedDevices = RecordedReplies.pairedDevices
+        /// Bit n is set while paired device n is connected.
+        var connectedMask: UInt8 = 0x03
+        /// Accept connect requests but never actually connect (device out of range).
+        var connectNeverCompletes = false
     }
 
     let state = Mutex(State())
@@ -180,6 +189,33 @@ final class FakeBoseHeadphones: ByteTransport {
 
         case (BoseFunction.currentMode, .setGet):
             return error(0x05)
+
+        case (BoseFunction.pairedDevices, .get):
+            return status([state.connectedMask] + state.pairedDevices.flatMap(\.address))
+
+        case (BoseFunction.pairedDeviceInfo, .get):
+            guard let index = state.pairedDevices.firstIndex(where: { $0.address == payload }) else {
+                return error(0x06)
+            }
+            let connected: UInt8 = state.connectedMask & (1 << UInt8(index)) != 0 ? 0x01 : 0x00
+            return status(payload + [connected, 0x02, 0x03] + Array(state.pairedDevices[index].name.utf8))
+
+        case (BoseFunction.localAddress, .get):
+            return status(RecordedReplies.mac)
+
+        case (BoseFunction.connectSource, .start):
+            guard payload.count == 7, payload[0] == 0x00,
+                let index = state.pairedDevices.firstIndex(where: { $0.address == Array(payload[1...]) })
+            else { return error(0x01) }
+            if !state.connectNeverCompletes { state.connectedMask |= 1 << UInt8(index) }
+            return BMAPPacket(function, .processing, Array(payload[1...]))
+
+        case (BoseFunction.disconnectSource, .start):
+            guard let index = state.pairedDevices.firstIndex(where: { $0.address == payload }) else {
+                return error(0x01)
+            }
+            state.connectedMask &= ~(1 << UInt8(index))
+            return nil  // no reply
 
         case (_, .get):
             guard let value = state.values[function] else { return error(0x05) }

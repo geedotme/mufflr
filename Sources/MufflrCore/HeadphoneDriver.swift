@@ -10,13 +10,17 @@ public enum DeviceCommand: Sendable, Equatable {
     case setEqualizer([Int])
     /// Sets a setting. For a choice only `selected` is read; `options` may be empty.
     case setSetting(id: String, value: SettingValue)
+    /// Asks the headphones to connect to a paired device. `address` is a `SourceDevice.address`.
+    case connectSource(address: String)
+    /// Asks the headphones to drop a connected device. Never the Mac Mufflr runs on.
+    case disconnectSource(address: String)
 }
 
 /// How much state to read.
 public enum RefreshScope: Sendable {
     /// Everything, used after connecting.
     case full
-    /// Values that change on their own: battery, current mode, volume, audio source.
+    /// Values that change on their own: battery, current mode, volume, audio source, connected devices.
     case live
 }
 

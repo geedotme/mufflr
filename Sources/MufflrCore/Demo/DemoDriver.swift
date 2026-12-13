@@ -42,6 +42,16 @@ public actor DemoDriver: HeadphoneDriver {
             default:
                 break
             }
+        case .connectSource(let address):
+            guard let index = state.sourceDevices?.firstIndex(where: { $0.address == address }) else {
+                throw DriverError.unsupported
+            }
+            state.sourceDevices?[index].isConnected = true
+        case .disconnectSource(let address):
+            guard let index = state.sourceDevices?.firstIndex(where: { $0.address == address }),
+                state.sourceDevices?[index].isThisDevice == false
+            else { throw DriverError.unsupported }
+            state.sourceDevices?[index].isConnected = false
         }
         return state
     }
@@ -98,6 +108,12 @@ extension DeviceState {
                 value: .choice(
                     selected: "0",
                     options: [SettingOption(id: "0", title: "Never"), SettingOption(id: "20", title: "20 minutes")])),
+        ],
+        activeSource: AudioSource(address: "11-22-33-44-55-66"),
+        sourceDevices: [
+            SourceDevice(address: "11-22-33-44-55-66", name: "This Mac", isConnected: true, isThisDevice: true),
+            SourceDevice(address: "11-22-33-44-55-77", name: "Phone", isConnected: true),
+            SourceDevice(address: "11-22-33-44-55-88", name: "Tablet", isConnected: false),
         ]
     )
 }

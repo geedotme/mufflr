@@ -25,6 +25,8 @@ public struct DeviceState: Sendable, Equatable {
     public var equalizer: Equalizer?
     public var settings: [DeviceSetting]
     public var activeSource: AudioSource?
+    /// Phones, computers and other devices paired with the headphones, connected or not.
+    public var sourceDevices: [SourceDevice]?
 
     public init(
         info: DeviceInfo,
@@ -33,7 +35,8 @@ public struct DeviceState: Sendable, Equatable {
         volume: Level? = nil,
         equalizer: Equalizer? = nil,
         settings: [DeviceSetting] = [],
-        activeSource: AudioSource? = nil
+        activeSource: AudioSource? = nil,
+        sourceDevices: [SourceDevice]? = nil
     ) {
         self.info = info
         self.battery = battery
@@ -42,6 +45,7 @@ public struct DeviceState: Sendable, Equatable {
         self.equalizer = equalizer
         self.settings = settings
         self.activeSource = activeSource
+        self.sourceDevices = sourceDevices
     }
 
     public func setting(id: String) -> DeviceSetting? {
@@ -98,6 +102,25 @@ public struct AudioSource: Sendable, Equatable {
 
     public init(address: String) {
         self.address = address
+    }
+}
+
+/// A device paired with the headphones, such as a phone or a computer.
+public struct SourceDevice: Sendable, Equatable, Identifiable {
+    /// Bluetooth address, formatted `AA-BB-CC-DD-EE-FF`.
+    public var address: String
+    public var name: String
+    public var isConnected: Bool
+    /// The Mac Mufflr runs on. It can't be disconnected from Mufflr: that would end the session.
+    public var isThisDevice: Bool
+
+    public var id: String { address }
+
+    public init(address: String, name: String, isConnected: Bool, isThisDevice: Bool = false) {
+        self.address = address
+        self.name = name
+        self.isConnected = isConnected
+        self.isThisDevice = isThisDevice
     }
 }
 

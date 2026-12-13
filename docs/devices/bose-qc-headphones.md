@@ -58,7 +58,9 @@ ERROR codes seen: `01` bad length, `05` operator not supported, `06` invalid dat
 | `01.0B` | `01 02 0F` | Self Voice; byte 1: 0 off, 1 low, 2 medium, 3 high | confirmed |
 | `01.0E` | `01` | mirrors Remember My Mode | confirmed |
 | `02.02` | `3C FF FF 00` | battery, byte 0 = percent | confirmed |
-| `04.01`, `04.04`, `04.09` | addresses | paired and connected source devices | likely |
+| `04.04` | `03 <address> <address>` | paired devices: a mask of which are connected (bit n = device n), then 6-byte addresses | confirmed |
+| `04.05` | `<address> 01 02 03 <name>` | one paired device, queried with its address: status (bit 0 = connected), two unknown bytes, name | confirmed |
+| `04.09` | `<address>` | address of the device asking, i.e. the Mac | confirmed |
 | `05.01` | `00 02 01 <address>` | device currently playing | confirmed |
 | `05.05` | `20 0E` | volume, `max current` | confirmed |
 | `1F.03` | `00` | current mode slot | confirmed |
@@ -96,6 +98,16 @@ when the headphones already use them but doesn't offer them.
 | Remember My Mode | `1F 05 02 01 <0/1>` | STATUS |
 | Multipoint | `01 0A 02 01 <flags>` | STATUS. Accepted with an unchanged value; turning it off is untested |
 | Switch mode | `1F 03 05 02 <slot> 00` (START) | PROCESSING; read `1F.03` back. SET_GET gives ERROR 05 |
+
+## Paired devices
+
+| Action | Write | Reply |
+|---|---|---|
+| Connect | `04 01 05 07 00 <address>` | PROCESSING with the address; the device connects a few seconds later |
+| Disconnect | `04 02 05 06 <address>` | none; the `04.04` mask clears when the device has gone |
+
+Both were tested by disconnecting and reconnecting a phone. Mufflr checks the result by re-reading `04.04`,
+and never disconnects the Mac it runs on. `04.03` (probably "forget device") is not used.
 
 ## Listening modes
 

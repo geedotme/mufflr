@@ -13,6 +13,11 @@ enum BoseFunction {
     static let multipoint = BMAPFunction(0x01, 0x0A)
     static let selfVoice = BMAPFunction(0x01, 0x0B)
     static let battery = BMAPFunction(0x02, 0x02)
+    static let connectSource = BMAPFunction(0x04, 0x01)
+    static let disconnectSource = BMAPFunction(0x04, 0x02)
+    static let pairedDevices = BMAPFunction(0x04, 0x04)
+    static let pairedDeviceInfo = BMAPFunction(0x04, 0x05)
+    static let localAddress = BMAPFunction(0x04, 0x09)
     static let audioSource = BMAPFunction(0x05, 0x01)
     static let volume = BMAPFunction(0x05, 0x05)
     static let currentMode = BMAPFunction(0x1F, 0x03)
@@ -51,8 +56,48 @@ enum BoseQCCodec {
     /// `05.01`: `00 02 01 <address>` while a source is playing.
     static func audioSource(_ payload: [UInt8]) -> AudioSource? {
         guard payload.count >= 9, payload[2] == 0x01 else { return nil }
-        let address = payload[3..<9].map(\.hex).joined(separator: "-")
-        return AudioSource(address: address)
+        return AudioSource(address: address(payload[3..<9]))
+    }
+
+    // MARK: Source devices
+
+    /// Formats six address bytes as `AA-BB-CC-DD-EE-FF`.
+    static func address(_ bytes: some Collection<UInt8>) -> String {
+        bytes.map(\.hex).joined(separator: "-")
+    }
+
+    /// Parses `AA-BB-CC-DD-EE-FF` back into six bytes.
+    static func addressBytes(_ address: String) -> [UInt8]? {
+        let parts = address.split(separator: "-")
+        guard parts.count == 6 else { return nil }
+        let bytes = parts.compactMap { $0.count == 2 ? UInt8($0, radix: 16) : nil }
+        return bytes.count == 6 ? bytes : nil
+    }
+
+    /// `04.04`: a mask of which listed devices are connected (bit n for device n), then one
+    /// 6-byte address per paired device.
+    static func pairedDevices(_ payload: [UInt8]) throws -> [(address: String, isConnected: Bool)] {
+        guard let mask = payload.first, (payload.count - 1).isMultiple(of: 6), (payload.count - 1) / 6 <= 8 else {
+            throw BMAPError.malformedReply(BoseFunction.pairedDevices)
+        }
+        return (0..<(payload.count - 1) / 6).map { index in
+            let start = 1 + index * 6
+            return (address(payload[start..<start + 6]), mask & (1 << UInt8(index)) != 0)
+        }
+    }
+
+    /// `04.05`: `<address> <status> <two unknown bytes> <name>`.
+    static func pairedDeviceName(_ payload: [UInt8], address expected: String) throws -> String {
+        guard payload.count >= 9, address(payload[0..<6]) == expected else {
+            throw BMAPError.malformedReply(BoseFunction.pairedDeviceInfo)
+        }
+        return ascii(payload.dropFirst(9))
+    }
+
+    /// `04.09`: the address of the device asking, i.e. this Mac.
+    static func localAddress(_ payload: [UInt8]) throws -> String {
+        guard payload.count == 6 else { throw BMAPError.malformedReply(BoseFunction.localAddress) }
+        return address(payload)
     }
 
     // MARK: Equalizer
