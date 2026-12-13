@@ -28,7 +28,7 @@ struct MufflrApp: App {
                 .environment(controller)
                 .environment(launchAtLogin)
         } label: {
-            Image(systemName: "headphones")
+            Image(nsImage: MenuBarIcon.image)
                 .accessibilityLabel("Mufflr")
         }
         .menuBarExtraStyle(.window)
