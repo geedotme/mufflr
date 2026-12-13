@@ -14,7 +14,14 @@ cd "$root"
 version="${VERSION:-0.1.0}"
 # Needs full history; CI checks out with fetch-depth 0 or passes BUILD.
 build="${BUILD:-$(git rev-list --count HEAD 2>/dev/null || echo 1)}"
-identity="${SIGN_IDENTITY:--}"
+local_identity="Mufflr Local Signing"
+if [[ -z "${SIGN_IDENTITY:-}" ]] && security find-certificate -c "$local_identity" >/dev/null 2>&1; then
+  # A stable local identity keeps macOS permissions (Bluetooth) across rebuilds.
+  # Create it once with scripts/create-local-signing-identity.sh.
+  identity="$local_identity"
+else
+  identity="${SIGN_IDENTITY:--}"
+fi
 swift build --configuration "$configuration" --product Mufflr
 bin="$(swift build --configuration "$configuration" --show-bin-path)"
 
@@ -30,9 +37,9 @@ xcrun actool "$root/Resources/AppIcon.icon" --compile "$app/Contents/Resources" 
   --platform macosx --minimum-deployment-target 26.0 \
   --output-partial-info-plist "$root/.build/AppIcon-partial.plist" --errors --warnings >/dev/null
 
-if [[ "$identity" == "-" ]]; then
-  # Ad hoc: fine for running locally, not for distribution.
-  codesign --force --options runtime --timestamp=none --sign - "$app"
+if [[ "$identity" == "-" || "$identity" == "$local_identity" ]]; then
+  # Ad hoc or local: fine for running on this Mac, not for distribution.
+  codesign --force --options runtime --timestamp=none --sign "$identity" "$app"
 else
   # Developer ID builds need a secure timestamp to be notarized.
   codesign --force --options runtime --timestamp --sign "$identity" "$app"
