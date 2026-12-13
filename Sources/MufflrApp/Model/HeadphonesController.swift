@@ -117,6 +117,16 @@ final class HeadphonesController {
         }
     }
 
+    /// Disconnects the headphones from this Mac; they stay connected to the phone. The panel then
+    /// offers Connect again.
+    func disconnectFromMac() {
+        guard let headphones else { return }
+        detach()
+        if !HeadphoneDiscovery.closeBluetoothConnection(headphones) {
+            showMessage("Couldn't disconnect the headphones.")
+        }
+    }
+
     private func attach(_ driver: any HeadphoneDriver, name: String) async {
         detach()
         generation += 1

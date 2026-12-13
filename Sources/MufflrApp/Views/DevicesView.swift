@@ -34,7 +34,14 @@ struct DevicesView: View {
             isPlaying: controller.state?.activeSource?.address == device.address,
             isBusy: controller.busySources.contains(device.address),
             connect: { controller.connectSource(device.address) },
-            disconnect: { controller.disconnectSource(device.address) }
+            disconnect: {
+                // The Mac is disconnected by macOS itself; asking the headphones would cut Mufflr off mid-reply.
+                if device.isThisDevice {
+                    controller.disconnectFromMac()
+                } else {
+                    controller.disconnectSource(device.address)
+                }
+            }
         )
     }
 }
@@ -84,7 +91,7 @@ private struct SourceDeviceRow: View {
             Button("Connect", action: connect)
                 .buttonStyle(.glass)
                 .controlSize(.small)
-        } else if !device.isThisDevice {
+        } else {
             Button("Disconnect", action: disconnect)
                 .buttonStyle(.glass)
                 .controlSize(.small)

@@ -111,7 +111,7 @@ public struct SourceDevice: Sendable, Equatable, Identifiable {
     public var address: String
     public var name: String
     public var isConnected: Bool
-    /// The Mac Mufflr runs on. It can't be disconnected from Mufflr: that would end the session.
+    /// The Mac Mufflr runs on. Drivers never disconnect it; the app asks macOS to instead.
     public var isThisDevice: Bool
 
     public var id: String { address }
