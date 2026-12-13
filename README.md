@@ -1,6 +1,8 @@
-# Mufflr
+<p align="center"><img src="docs/assets/icon.png" width="128" alt="Mufflr icon"></p>
 
-Control your headphones from the Mac menu bar.
+<h1 align="center">Mufflr</h1>
+
+<p align="center">Control your headphones from the Mac menu bar.</p>
 
 Mufflr is a small, open-source macOS menu bar app for headphones whose makers only ship phone apps.
 It talks to the headphones directly over Bluetooth, so there is no account, no cloud and no phone needed.

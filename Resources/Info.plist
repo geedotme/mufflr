@@ -8,6 +8,10 @@
   <string>Mufflr</string>
   <key>CFBundleExecutable</key>
   <string>Mufflr</string>
+  <key>CFBundleIconFile</key>
+  <string>AppIcon</string>
+  <key>CFBundleIconName</key>
+  <string>AppIcon</string>
   <key>CFBundleIdentifier</key>
   <string>app.mufflr.Mufflr</string>
   <key>CFBundleInfoDictionaryVersion</key>
