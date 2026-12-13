@@ -10,6 +10,40 @@
       "layers" : [
         {
           "glass" : true,
+          "image-name" : "knot.svg",
+          "name" : "knot"
+        }
+      ],
+      "shadow" : {
+        "kind" : "neutral",
+        "opacity" : 0.36
+      },
+      "translucency" : {
+        "enabled" : false,
+        "value" : 0
+      }
+    },
+    {
+      "layers" : [
+        {
+          "glass" : true,
+          "image-name" : "scarf.svg",
+          "name" : "scarf"
+        }
+      ],
+      "shadow" : {
+        "kind" : "neutral",
+        "opacity" : 0.48
+      },
+      "translucency" : {
+        "enabled" : false,
+        "value" : 0
+      }
+    },
+    {
+      "layers" : [
+        {
+          "glass" : true,
           "image-name" : "headphones.svg",
           "name" : "headphones"
         }
