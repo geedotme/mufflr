@@ -12,7 +12,7 @@ app:
 run: app
 	open dist/Mufflr.app
 
-# Universal app zipped as dist/Mufflr.zip, ready to attach to a GitHub release.
+# dist/Mufflr-AppleSilicon.zip and dist/Mufflr-Intel.zip, ready to attach to a GitHub release.
 release:
 	scripts/package-release.sh
 

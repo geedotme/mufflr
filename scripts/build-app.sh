@@ -3,6 +3,7 @@
 #
 # Usage: scripts/build-app.sh [debug|release]
 #   VERSION=0.1.0 BUILD=1 SIGN_IDENTITY="Developer ID Application: …" scripts/build-app.sh release
+#   ARCH=arm64 scripts/build-app.sh release    # Apple silicon only (ARCH=x86_64 for Intel)
 #   UNIVERSAL=1 scripts/build-app.sh release   # one app for Apple silicon and Intel
 # Without SIGN_IDENTITY the app is signed with "Mufflr Local Signing" if it exists, otherwise ad hoc.
 set -euo pipefail
@@ -26,6 +27,8 @@ fi
 arch_flags=()
 if [[ -n "${UNIVERSAL:-}" ]]; then
   arch_flags=(--arch arm64 --arch x86_64)
+elif [[ -n "${ARCH:-}" ]]; then
+  arch_flags=(--arch "$ARCH")
 fi
 swift build --configuration "$configuration" --product Mufflr "${arch_flags[@]}"
 bin="$(swift build --configuration "$configuration" --show-bin-path "${arch_flags[@]}")"
