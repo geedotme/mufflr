@@ -12,9 +12,9 @@ More headphones can be added; see [Adding a device](CONTRIBUTING.md#adding-a-dev
 
 <p align="center">
   <b>Download for</b>
-  <a href="https://github.com/geedotme/mufflr/releases/latest/download/Mufflr-AppleSilicon.zip"><b>Apple silicon</b></a>
+  <a href="https://github.com/geedotme/mufflr/releases/latest/download/Mufflr-AppleSilicon.dmg"><b>Apple silicon</b></a>
   ·
-  <a href="https://github.com/geedotme/mufflr/releases/latest/download/Mufflr-Intel.zip"><b>Intel</b></a>
+  <a href="https://github.com/geedotme/mufflr/releases/latest/download/Mufflr-Intel.dmg"><b>Intel</b></a>
 </p>
 
 <p align="center"><img src="docs/assets/screenshots/hero.jpg" alt="Mufflr's panel open below its menu bar icon"></p>
@@ -41,9 +41,9 @@ Requires **macOS 26** or later.
 
 ## Install
 
-1. Download Mufflr for your Mac: [Apple silicon](https://github.com/geedotme/mufflr/releases/latest/download/Mufflr-AppleSilicon.zip) (M1 and later) or
-   [Intel](https://github.com/geedotme/mufflr/releases/latest/download/Mufflr-Intel.zip). Not sure? Choose Apple menu › About This Mac: "Chip: Apple M…" means
-   Apple silicon. Unzip it and drag **Mufflr** to Applications.
+1. Download Mufflr for your Mac: [Apple silicon](https://github.com/geedotme/mufflr/releases/latest/download/Mufflr-AppleSilicon.dmg) (M1 and later) or
+   [Intel](https://github.com/geedotme/mufflr/releases/latest/download/Mufflr-Intel.dmg). Not sure? Choose Apple menu › About This Mac: "Chip: Apple M…" means
+   Apple silicon. Open it and drag **Mufflr** to Applications.
 2. Open it. Mufflr isn't notarized by Apple yet, so macOS blocks it the first time. Click **Done**,
    then go to **System Settings › Privacy & Security** and click **Open Anyway**.
 3. Allow Bluetooth when asked. The headphones icon appears in the menu bar.

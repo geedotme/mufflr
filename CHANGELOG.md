@@ -17,7 +17,7 @@ First release.
 - Devices page: paired phones and computers, which one is playing, and Connect / Disconnect,
   including disconnecting the Mac itself.
 - Liquid Glass app icon and a matching menu bar icon.
-- Separate downloads for Apple silicon and Intel Macs.
+- Separate disk image (DMG) downloads for Apple silicon and Intel Macs.
 - Driver architecture so other headphones can be added.
 
 [Unreleased]: https://github.com/geedotme/mufflr/compare/v0.1.0...HEAD
