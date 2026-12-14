@@ -30,8 +30,8 @@ if [[ -n "${UNIVERSAL:-}" ]]; then
 elif [[ -n "${ARCH:-}" ]]; then
   arch_flags=(--arch "$ARCH")
 fi
-swift build --configuration "$configuration" --product Mufflr "${arch_flags[@]}"
-bin="$(swift build --configuration "$configuration" --show-bin-path "${arch_flags[@]}")"
+swift build --configuration "$configuration" --product Mufflr ${arch_flags[@]+"${arch_flags[@]}"}
+bin="$(swift build --configuration "$configuration" --show-bin-path ${arch_flags[@]+"${arch_flags[@]}"})"
 
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
