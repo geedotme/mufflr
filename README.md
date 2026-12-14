@@ -4,6 +4,12 @@
 
 <p align="center">Your headphones, in the Mac menu bar.</p>
 
+**Supported headphones**
+
+- Bose QuietComfort Headphones (2023) (full feature parity with the Android app)
+
+More headphones can be added; see [Adding a device](CONTRIBUTING.md#adding-a-device).
+
 <p align="center">
   <b>Download for</b>
   <a href="https://github.com/geedotme/mufflr/releases/latest/download/Mufflr-AppleSilicon.zip"><b>Apple silicon</b></a>
@@ -31,8 +37,7 @@ the menu bar. It talks to the headphones directly over Bluetooth: no account, no
 - Paired devices: see what's playing, connect or disconnect your phone or the Mac
 - Headphone settings: Shortcut Button, Self Voice, Auto-Off, Voice Prompts, Multipoint and more
 
-Works with the **Bose QuietComfort Headphones (2023)** on **macOS 26** or later. Other headphones can be
-added; see [Adding a device](CONTRIBUTING.md#adding-a-device).
+Requires **macOS 26** or later.
 
 ## Install
 
